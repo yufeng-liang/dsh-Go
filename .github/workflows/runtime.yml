@@ -54,7 +54,7 @@ jobs:
           path: |
             runtime/out/arm64-v8a
             !runtime/out/arm64-v8a/debug/**
-          retention-days: 14
+          retention-days: 7
           compression-level: 0
           if-no-files-found: error
       # The packaged Node and ORT have their DWARF blanked; these are the originals, paired
@@ -65,5 +65,5 @@ jobs:
           path: |
             runtime/out/arm64-v8a/debug
             runtime/out/arm64-v8a/build-report.json
-          retention-days: 90
+          retention-days: 7
           if-no-files-found: error
