@@ -1,6 +1,8 @@
 name: Build APK (intelligent-ui)
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
