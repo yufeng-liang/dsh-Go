@@ -15,6 +15,29 @@
 - **Intelligent UI follows upstream 0.2.16.** Bundled renderer upgraded to deepseek-harness-intelligent-ui 0.2.16 (commit bbd6f8c), adding 9 components (Accordion, Steps, KeyValue, EmptyState, FollowUp, Sources, Segmented, Calendar, Audio; 30 → 39 total); Chart gains horizontal-bar/radar, Choice multi-select, Form switch/tags/daterange fields. Existing dsh-go adaptation patches (height measurement, CSP media allowance, Bilibili cover, relaxed mapTiles/allowMedia policy) are retained.
 - **Fix.** Since 0.2.16 `ui_render`/`ui_compose` return a validated normalized tree in `meta.normalized`; dsh-go now prefers a valid normalized definition so lenient-validated UIs are not silently dropped.
 - **Fix mobile Intelligent UI tables.** Long tables are capped inside the card with a visible vertical scrollbar and equal-width wrapping columns, no longer stretching the card or overflowing horizontally; the full-screen view removes the cap and expands naturally.
+
+## 1.6.1 · 2026-12-01
+
+### 中文
+
+#### 修复
+
+- **启动动画播完自己进入 App。** 1.6.0 的启动动画播完后会停在最后一帧，要点一下屏幕才进去，现在播完就自动进入。设了视频壁纸也一样，开屏期间壁纸视频不播放、不出声，进入 App 后再开始播。
+
+#### 验证情况
+
+用完整的 App 在自动测试里走过冷启动，动画结束后会自己进入首页；尚未在真机上验证。
+
+### English
+
+#### Fixes
+
+- **The launch animation goes on into the app by itself.** In 1.6.0 it stopped on its last frame until the screen was tapped; now the app opens when it ends. A video wallpaper doesn't play or sound behind it and starts once the app is open.
+
+#### Testing
+
+A cold start through the whole app was run in automated tests and reaches the home page when the animation ends; not yet verified on a real device.
+
 ## 1.6.0 · 2026-11-30
 
 ### 中文

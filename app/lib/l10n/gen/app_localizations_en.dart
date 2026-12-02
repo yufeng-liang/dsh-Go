@@ -7745,7 +7745,7 @@ class L10nEn extends L10n {
 
   @override
   String get companionScreenHint =>
-      'She watches the screen with you and speaks up when something catches her eye; the screen itself is not kept, only her last few remarks';
+      'She watches the screen with you and speaks up when something catches her eye; screenshots and the text on screen are not kept';
 
   @override
   String get companionScreenNeedsAccess =>
@@ -7767,6 +7767,16 @@ class L10nEn extends L10n {
 
   @override
   String get companionScreenVisionModel => 'Model for screen images';
+
+  @override
+  String get companionScreenMemory => 'Remember what you watch together';
+
+  @override
+  String get companionScreenMemoryHint =>
+      'What you saw together, what she said and how you answered become shared memories and her diary';
+
+  @override
+  String get companionScreenMemoryNotSaved => 'This choice was not saved and may go back after a restart';
 
   @override
   String get companionScreenVisionChoose => 'Choose a model that accepts images';
@@ -15232,6 +15242,19 @@ class L10nEn extends L10n {
   String get phoneSelfCheckTitle => 'Check phone control';
 
   @override
+  String get phoneOperatorModelTitle => 'Fast phone control';
+
+  @override
+  String get phoneOperatorModelHint =>
+      'With a fast model picked, the chat model only states the goal and this model decides each step on the phone, with thinking at its lowest. If the chat model is already quick, leaving this off is faster.';
+
+  @override
+  String get phoneOperatorModelOff => 'Off';
+
+  @override
+  String get phoneOperatorModelOffDetail => 'The chat model operates the phone itself';
+
+  @override
   String get phoneSelfCheckTechnicalDetails => 'Technical details';
 
   @override
@@ -15243,6 +15266,14 @@ class L10nEn extends L10n {
 
   @override
   String get phoneSelfCheckPartial => 'Partial check — only observed items have results';
+
+  @override
+  String get phoneTraceSelfCheckScope =>
+      'Read the current screen locally three times and verify each call\'s saved timing record by reading it back. No model is called. This check is separate from the background self-check report above.';
+
+  @override
+  String get phoneTraceSelfCheckTiming =>
+      'T runs from starting this batch until its actual work finishes. It excludes subsequent saving and readback. Σ is the sum of the three read-call intervals, and R = T − Σ. The addition check passes only for complete, ordered intervals with nonnegative R. Measured 0 ms stays zero; the nonzero condition is checked separately.';
 
   @override
   String get phoneSelfCheckScope =>
@@ -15431,6 +15462,13 @@ class L10nEn extends L10n {
       'Task completion records could not be saved or read. Retry; this does not mean background resources were released.';
 
   @override
+  String get phoneInterruptionCorrupt =>
+      'Previous actions may already have taken effect. Rebuilding only replaces this damaged record and does not repeat any action.';
+
+  @override
+  String get phoneInterruptionRebuild => 'Rebuild record';
+
+  @override
   String phoneInterruptionHint(int count) {
     return '$count tasks were interrupted or could not save completion. Actions may already have taken effect. Check first. Acknowledging only confirms you saw this notice; it does not resume actions or prove background resources were released.';
   }
@@ -15446,6 +15484,13 @@ class L10nEn extends L10n {
 
   @override
   String get phoneLocalOcrTitle => 'Text recognition';
+
+  @override
+  String get phoneAutoDismissTitle => 'Close pop-ups automatically';
+
+  @override
+  String get phoneAutoDismissSummary =>
+      'While waiting for a page, tap buttons like Skip, Not now or Got it right away instead of asking the model.';
 
   @override
   String get phoneLocalOcrUnknown => 'This setting could not be read. Refresh and try again.';
@@ -15901,6 +15946,242 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwPhoneSkills => 'skills, learn, habits, how-to, saved skills';
+
+  @override
+  String get phoneSkillScriptTitle => 'Replay script';
+
+  @override
+  String phoneSkillScriptStepCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count steps', one: '1 step');
+    return '$_temp0';
+  }
+
+  @override
+  String get phoneSkillScriptParameters => 'Parameters';
+
+  @override
+  String get phoneSkillScriptStepsTitle => 'Steps';
+
+  @override
+  String phoneSkillScriptParamFrom(String label) {
+    return 'From the “$label” field';
+  }
+
+  @override
+  String get phoneSkillScriptNote =>
+      'This script was learned from a task you completed. A replay runs the steps in order on the phone and hands over to the model at the first step that doesn\'t match.';
+
+  @override
+  String get phoneSkillScriptRelearn =>
+      'The app has been updated since. It will be relearned the next time a replay goes off track.';
+
+  @override
+  String phoneSkillStepOpen(String app) {
+    return 'Open $app';
+  }
+
+  @override
+  String phoneSkillStepTap(String target) {
+    return 'Tap $target';
+  }
+
+  @override
+  String phoneSkillStepLongPress(String target) {
+    return 'Long-press $target';
+  }
+
+  @override
+  String phoneSkillStepType(String target, String text) {
+    return 'Type $text into $target';
+  }
+
+  @override
+  String phoneSkillStepTypeFocused(String text) {
+    return 'Type $text';
+  }
+
+  @override
+  String get phoneSkillStepSubmit => ' and submit';
+
+  @override
+  String phoneSkillStepScroll(String dir) {
+    return 'Scroll $dir';
+  }
+
+  @override
+  String phoneSkillStepKey(String key) {
+    return 'Press $key';
+  }
+
+  @override
+  String phoneSkillStepWait(String condition) {
+    return 'Wait until $condition';
+  }
+
+  @override
+  String phoneSkillStepCollect(String target) {
+    return 'Collect the items in $target';
+  }
+
+  @override
+  String phoneSkillStepCollectUntil(String target, String until) {
+    return 'Collect the items in $target until $until appears';
+  }
+
+  @override
+  String get phoneSkillStepRead => 'Read the screen';
+
+  @override
+  String get phoneSkillStepOptional => ' (if present)';
+
+  @override
+  String phoneSkillStepExpect(String condition) {
+    return 'Then: $condition';
+  }
+
+  @override
+  String phoneSkillConditionExists(String target) {
+    return '$target appears';
+  }
+
+  @override
+  String phoneSkillConditionGone(String target) {
+    return '$target disappears';
+  }
+
+  @override
+  String phoneSkillConditionApp(String app) {
+    return '$app is open';
+  }
+
+  @override
+  String get phoneSkillConditionChanged => 'the screen changes';
+
+  @override
+  String phoneSkillConditionTextEquals(String target, String text) {
+    return '$target shows $text';
+  }
+
+  @override
+  String get phoneSkillConditionOr => ' or ';
+
+  @override
+  String get phoneSkillConditionAnd => ' and ';
+
+  @override
+  String phoneSkillQuoted(String text) {
+    return '“$text”';
+  }
+
+  @override
+  String get phoneSkillTargetAny => 'a control';
+
+  @override
+  String get phoneSkillTargetFocused => 'the focused field';
+
+  @override
+  String phoneSkillTargetWithin(String target, String container) {
+    return '$target in $container';
+  }
+
+  @override
+  String phoneSkillTargetIndex(String target, int n) {
+    return '$target #$n';
+  }
+
+  @override
+  String get phoneSkillRoleButton => 'button';
+
+  @override
+  String get phoneSkillRoleInput => 'text field';
+
+  @override
+  String get phoneSkillRoleList => 'list';
+
+  @override
+  String get phoneSkillRoleTab => 'tab';
+
+  @override
+  String get phoneSkillRoleSwitch => 'switch';
+
+  @override
+  String get phoneSkillRoleCheckbox => 'checkbox';
+
+  @override
+  String get phoneSkillRoleImage => 'image';
+
+  @override
+  String get phoneSkillRoleLink => 'link';
+
+  @override
+  String get phoneSkillDirUp => 'up';
+
+  @override
+  String get phoneSkillDirDown => 'down';
+
+  @override
+  String get phoneSkillDirLeft => 'left';
+
+  @override
+  String get phoneSkillDirRight => 'right';
+
+  @override
+  String get phoneSkillKeyBack => 'Back';
+
+  @override
+  String get phoneSkillKeyHome => 'Home';
+
+  @override
+  String get phoneSkillKeyEnter => 'Enter';
+
+  @override
+  String phoneSkillConditionGroup(String text) {
+    return '($text)';
+  }
+
+  @override
+  String phoneSkillStepPageCap(int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: ', up to $pages pages',
+      one: ', up to 1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String phoneSkillStepScrollIn(String target, String dir) {
+    return 'Scroll $dir in $target';
+  }
+
+  @override
+  String get phoneSkillScriptRemove => 'Stop replaying';
+
+  @override
+  String get phoneSkillScriptRemoveTitle => 'Stop replaying this skill?';
+
+  @override
+  String get phoneSkillScriptRemoveBody =>
+      'The script is removed and the skill stays; the model will do it step by step. To bring it back, use Restore previous version on the skill page.';
+
+  @override
+  String get phoneSkillScriptRemoveConfirm => 'Stop replaying';
+
+  @override
+  String get phoneSkillScriptRemoved => 'The model will now do it step by step';
+
+  @override
+  String get phoneSkillScriptRenameTitle => 'Parameter name';
+
+  @override
+  String get phoneSkillScriptRenameHint => 'The model passes the value under this name when replaying';
+
+  @override
+  String get phoneSkillScriptRenamed => 'Renamed';
+
+  @override
+  String get phoneSkillScriptGone => 'This skill no longer has a replay script.';
 
   @override
   String get phoneModeTitle => 'How DSH confirms';
@@ -22092,7 +22373,7 @@ class L10nEn extends L10n {
 
   @override
   String get speechAccountUnusable =>
-      'Your signed-in account can\'t pay for DeepSeek speech here: the DSH you\'re connected to is older (updating fixes it), or you\'re going through DSH Remote. Add a DeepSeek API key in Settings to use it';
+      'Your signed-in DeepSeek account can\'t use voice features directly.\nPlease enter a DeepSeek API key.';
 
   @override
   String get speechSignIn =>
@@ -29875,6 +30156,51 @@ class L10nEn extends L10n {
 
   @override
   String get viewUiDialectNote => 'Shown in DSH Web';
+
+  @override
+  String get viewShowSource => 'View source';
+
+  @override
+  String get viewShowRendered => 'View rendered';
+
+  @override
+  String get viewPageClosed => 'Page closed';
+
+  @override
+  String get viewPreviewBackdrop => 'Change background';
+
+  @override
+  String get viewAudioUnsupported => 'This audio can’t be played in the app on this device';
+
+  @override
+  String viewZipSummary(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count files', one: '1 file');
+    return '$_temp0 · $size unpacked';
+  }
+
+  @override
+  String get viewZipFilter => 'Filter files';
+
+  @override
+  String get viewZipNoMatch => 'No matching files';
+
+  @override
+  String get viewZipEmpty => 'This archive is empty';
+
+  @override
+  String get viewZipUnreadable => 'Couldn’t read what’s in this archive';
+
+  @override
+  String get viewZipEncrypted => 'Encrypted';
+
+  @override
+  String get viewAudioBack => 'Back 15 seconds';
+
+  @override
+  String get viewAudioForward => 'Forward 15 seconds';
+
+  @override
+  String get viewPlaybackSpeed => 'Playback speed';
 
   @override
   String get voiceSettingsTitle => 'Voice';
