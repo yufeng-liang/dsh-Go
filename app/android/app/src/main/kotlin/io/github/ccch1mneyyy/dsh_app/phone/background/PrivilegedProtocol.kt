@@ -19,7 +19,7 @@ object Proto {
     const val OP_REPLAY_NAVIGATION = "replayNavigation"
     const val NAVIGATION = "navigation"
     // A running service whose revision differs is refused at connect and replaced (see the starters).
-    const val REVISION = "dsh-vdisplay-4"
+    const val REVISION = "dsh-vdisplay-5"
 
     // request keys
     const val OP = "op"
@@ -56,6 +56,8 @@ object Proto {
     const val DETAIL = "detail"
     /** Private auxiliary tap only; integer 1 requests revalidation on its existing fresh tree. */
     const val LOCAL_DISMISS = "localDismiss"
+    /** Absolute elapsedRealtime in the same device boot, never a duration to restart at receipt. */
+    const val ACTION_DEADLINE_ELAPSED_MS = "actionDeadlineElapsedMs"
 
     // ops
     const val OP_PREVIEW = "preview"
@@ -109,6 +111,8 @@ object Proto {
     const val CAPTURE_DISPATCH_OBSERVATION = "captureDispatchObservation"
     const val DISPATCH_OBSERVATION = "dispatchObservation"
     const val DISPATCH_OBSERVATION_VERSION = "dispatchObservationVersion"
+    const val DISPATCH_CLIPPED_SOURCE_TARGET = "dispatchClippedSourceTarget"
+    const val DISPATCH_CLIPPED_SOURCES = "dispatchClippedSources"
     const val DISPATCH_HAS_SECRETS = "dispatchHasSecrets"
     const val DISPATCH_READ_PACKAGES = "dispatchReadPackages"
     const val AFTER_VISUAL = "afterVisual"
@@ -167,6 +171,8 @@ object Proto {
     const val PORTRAIT = "portrait"
     const val KEYBOARD_UP = "keyboardUp"
     const val IMAGE_OMITTED = "imageOmitted"
+    /** Capture produced no usable image; the same observation still has native elements. */
+    const val IMAGE_UNAVAILABLE = "imageUnavailable"
     const val APP_LABEL = "appLabel"
     const val FG_PKG = "foregroundPkg"
     // The app the task opened (request), and where it is when it is not the one on top (reply:
@@ -186,7 +192,7 @@ object Proto {
     //                                     4 longClickable, 5 scrollable, 6 sensitiveWord, 7 focused
     const val A_REGION = "region"       // 0 top, 1 middle, 2 bottom
     const val A_INDENT = "indent"
-    /** Optional detailed-observation fields. Absence on older peers means unknown. */
+    /** Optional observation fields. Absence on older peers means unknown; bounds remain detail-only. */
     const val A_BOUNDS = "bounds" // flattened left, top, right, bottom for each emitted element
     const val ELEMENT_OVERFLOW = "elementOverflow" // read primary elements minus emitted prefix
     const val TREE_COMPLETE = "treeComplete" // bounded accessibility/privacy scan only
@@ -205,7 +211,7 @@ object Proto {
 
 /** Stable reason codes → one short Chinese sentence for the model (after Phase's set). */
 object Reasons {
-    fun of(code: String?, detail: String?, textAccepted: Boolean = false): String {
+    fun of(code: String?, detail: String?, textAccepted: Boolean = false, actionAttempted: Boolean? = null): String {
         if (textAccepted) {
             // l10n:keep agent input receipt
             if (code == "treeCleanupPending") return "输入框已接受文字请求，但树连接清理未确认。请先结束任务或重试清理，不要自动重复输入或提交。"
@@ -215,11 +221,20 @@ object Reasons {
                 // l10n:keep agent input receipt
                 "textReadbackMismatch" -> "回读与预期不一致"
                 // l10n:keep agent input receipt
+                "deadlineReached" -> "后续操作前已到截止时间"
+                // l10n:keep agent input receipt
                 else -> "后续核验或提交未确认"
             }
             // No text/readback is included, and an accepted request is not a verified write.
             // l10n:keep agent input receipt
             return "输入框已接受文字请求，但$after。请先重新观察，不要自动重复输入或提交。"
+        }
+        if (code == "deadlineReached") {
+            // Focus alone can have happened even when SET_TEXT was never accepted.
+            // l10n:keep agent action receipt
+            return if (actionAttempted != false) "已到截止时间，已停止后续操作；此前操作可能已有部分效果，请先核对，不要自动重试。"
+                // l10n:keep agent action receipt
+                else "已到截止时间，这一步尚未开始执行。"
         }
         return withDetail(of(code), detail)
     }
@@ -308,6 +323,8 @@ object Reasons {
         "invalidArguments" -> "后台屏动作参数无效"
         // l10n:keep privileged protocol
         "cancelled" -> "后台屏操作已停止，已派发动作不代表已撤销"
+        // l10n:keep agent action receipt
+        "deadlineReached" -> "已到截止时间，已停止继续操作"
         // l10n:keep privileged protocol
         "timeout" -> "后台屏操作超时，已派发动作不代表已撤销"
         // l10n:keep privileged protocol

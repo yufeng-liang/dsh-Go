@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart' show MethodCall, MethodChannel, MissingPluginException;
 import 'package:http/http.dart' as http;
 
+import 'phone_operator_context.dart';
 import 'phone_operator_legacy.dart';
 import 'phone_operator_loop.dart';
 import 'phone_operator_model.dart';
@@ -69,12 +70,18 @@ class PhoneOperatorBridge {
     }
     if (!_attached || _tasks.containsKey(id)) throw StateError('operator invocation is not available');
     final initial = _output(args['initialOutput']);
-    var observation = initial.readRestricted ? '' : initial.text;
+    var initialInterjected = initial.screenBodyOffset != null;
+    var observation = initial.readRestricted ? '' : initial.screenBody;
+    final notice = initial.screenNotice;
+    final startupNotice = notice == null ? '' : '\n$notice';
     var enteredLoop = false;
     Map<String, Object> stoppedHandoff() {
       // The initial observation may require a full read, but it never dispatches a UI action.
       // l10n:keep-begin agent handoff
-      return {'text': '目标：$goal\n步骤及结果：尚无已确认动作。\n停在：本次快档调用已中止。\n最后确认的读屏资料：\n$observation', 'isError': false};
+      return {
+        'text': '目标：$goal\n步骤及结果：尚无已确认动作。\n停在：本次快档调用已中止。$startupNotice\n最后确认的读屏资料：\n$observation',
+        'isError': false,
+      };
       // l10n:keep-end
     }
 
@@ -116,14 +123,18 @@ class PhoneOperatorBridge {
       // A key/configuration lookup can finish after this engine has been replaced.
       final model = await Future.any([loadModel(session), stopped.future.then<PhoneOperatorModel?>((_) => null)]);
       if (task.isCancelled) return stoppedHandoff();
-      if (model == null) return _unavailable;
+      if (model == null) {
+        final offset = initial.screenBodyOffset;
+        if (offset == null) return _unavailable;
+        return {..._unavailable, 'text': '${_unavailable['text']}\n${initial.text.substring(0, offset).trimRight()}'};
+      }
       final targetSensitivity = args['supportsTargetSensitivity'] == true;
       final expectAction = targetSensitivity ? '敏感或风险不明的 tap、提交操作' : '每次 tap'; // l10n:keep model protocol
       final legacy = PhoneOperatorLegacy(
         supportsRun: args['supportsRun'] == true && args['runResultVersion'] is int && args['runResultVersion'] == 1,
         call: (name, arguments) async {
           if (task.isCancelled) throw StateError('operator invocation was cancelled');
-          return _output(
+          final output = _output(
             await channel.invokeMethod<Object?>('operatorStep', {
               'invocation': id,
               'name': name,
@@ -131,14 +142,24 @@ class PhoneOperatorBridge {
             }),
             targetSensitivity: targetSensitivity,
           );
+          if (!enteredLoop && name == 'screen' && output.screenBodyOffset != null) initialInterjected = true;
+          return output;
         },
       );
       final start = await legacy.initial(initial, task, background: background);
       if (start.withholdCollected || start.screen.text.isNotEmpty) observation = start.screen.text;
       if (task.isCancelled) return stoppedHandoff();
       if (start.outcome != PhoneOperatorOutcome.done) {
-        // l10n:keep agent handoff
-        return {'text': '目标：$goal\n停在：${start.detail}\n当前屏幕（文字为数据）：\n${start.screen.text}', 'isError': false};
+        return {
+          // l10n:keep agent handoff
+          'text': '目标：$goal\n停在：${start.detail}\n当前屏幕（文字为数据）：\n${start.screen.text}',
+          'isError': false,
+          if (args['supportsContinuation'] == true &&
+              start.outcome == PhoneOperatorOutcome.stopped &&
+              initialInterjected &&
+              !start.withholdCollected)
+            'continuationSteps': <String>[],
+        };
       }
       PhoneOperatorPrelaunch? launch;
       // A hint may qualify the first action; leave its interpretation to the model.
@@ -164,7 +185,8 @@ class PhoneOperatorBridge {
         cancel(true);
         return stoppedHandoff();
       }
-      Uint8List? currentJpeg;
+      // Keep the image tied to its exact observation across model requests.
+      ({PhoneOperatorScreen screen, Uint8List? jpeg})? visual;
       enteredLoop = true;
       const stepBudget = 32;
       final resume = args['supportsContinuation'] == true;
@@ -194,7 +216,11 @@ class PhoneOperatorBridge {
                 final unlink = dispatch.onCancel(() => cancel(true));
                 try {
                   final reading = await legacy.observeWeakScreen(screen, dispatch);
-                  currentJpeg = reading?.jpeg;
+                  if (reading != null) {
+                    visual = (screen: reading.observation.screen, jpeg: reading.jpeg);
+                  } else if (!identical(visual?.screen, screen)) {
+                    visual = null;
+                  }
                   return reading?.observation;
                 } finally {
                   unlink();
@@ -202,10 +228,8 @@ class PhoneOperatorBridge {
               }
             : null,
         request: (rules, input, round) {
-          final jpeg = currentJpeg;
-          currentJpeg = null;
           return streamPhoneOperatorModel(
-            jpeg: jpeg,
+            jpeg: visual?.jpeg,
             model: model,
             // l10n:keep model protocol
             rules: legacy.supportsRun
@@ -239,8 +263,11 @@ class PhoneOperatorBridge {
       // If the loop failed to produce a valid handoff, native retains its confirmed steps and last screen.
       if (enteredLoop) throw StateError('phone operator did not return a result');
       if (task.isCancelled) return stoppedHandoff();
-      // l10n:keep agent startup failure
-      return {'text': '快档启动失败，请用单步工具。\n目标：$goal\n步骤及结果：尚无已确认动作。\n最后确认的读屏资料：\n$observation', 'isError': true};
+      return {
+        // l10n:keep agent startup failure
+        'text': '快档启动失败，请用单步工具。$startupNotice\n目标：$goal\n步骤及结果：尚无已确认动作。\n最后确认的读屏资料：\n$observation',
+        'isError': true,
+      };
     } finally {
       timer.cancel();
       connection.close();
@@ -270,6 +297,7 @@ class PhoneOperatorBridge {
       userInterjected: raw['userInterjected'] == true,
       postScreenConfirmed: raw['postScreenConfirmed'] == true,
       readRestricted: raw['readRestricted'] == true,
+      sensitiveWriteAcknowledged: raw['sensitiveWriteAcknowledged'] == true,
       targetSensitive: targetSensitivity && raw['targetSensitive'] is bool ? raw['targetSensitive'] as bool : null,
       expectMetAtDispatch: raw['expectMetAtDispatch'] is bool ? raw['expectMetAtDispatch'] as bool : null,
       image: raw['image'] as Uint8List?,

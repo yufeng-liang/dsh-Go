@@ -14,6 +14,8 @@ const phoneOperatorRules =
     '编号只用于刚看到的屏幕；后续步骤用明确的字面选择器。不确定就等新屏，不猜。'
     '发送、提交、支付等动作结果不明时不要重试。'
     '完成时单独一行 {"done":true,"evidence":["当前屏幕能证明目标达成的完整元素行原文"]}。'
+    '预拟完整行仅首编号不确定时，可用 evidence_rows 代替 evidence；沿用首尾空白规则，只忽略行首方括号内数字，'
+    '其余字符不变且须唯一匹配当前一整行。'
     '无法继续时用 {"handoff":"原因"}。';
 
 /// Only the native screen body belongs here. Tool status and model text are separate.
@@ -24,12 +26,15 @@ class PhoneOperatorScreen {
 
   // ScreenFormat/BackgroundTree number visible elements; lists and OCR use their own prefixes.
   static final _element = RegExp(r'^\s*(?:(?:列表\s+|(?:\+ *)?(?:⚠ *)?)\[\d+\]\s+\S|V\d+\s+")');
+  static final _rowNumber = RegExp(r'^((?:列表\s+|(?:\+ *)?(?:⚠ *)?)\[)\d+(?=\]\s+\S)');
   static final _captureId = RegExp(r'^(屏幕\s+[sb])\d+\b');
   static final _newElement = RegExp(r'^([ \t]*)\+ *(?=(?:⚠ *)?\[\d+\])');
   // An automatic capture can supply the same UI at a different wall-clock time.
   // l10n:keep native MainScreenDriver capture metadata
   static final _shotTime = RegExp(r'^截图时间：[^\n]+（系统截图时间戳，设备时钟）。$');
   static final _newJoinedElement = RegExp(r' {3}\+(?=⚠?\[\d+\])');
+  // l10n:keep native LocalOcrVisual numbered records
+  static final _numberedOcr = RegExp(r'^\[\d+\] 文字区域 "');
 
   /// Capture ids and the transient "+" mark change even on a revisit.
   late final String identity = text
@@ -41,7 +46,7 @@ class PhoneOperatorScreen {
         final row = line.replaceFirstMapped(_newElement, (m) => m[1]!);
         // Only ScreenFormat joins controls. Its labels collapse whitespace;
         // BackgroundTree and OCR labels can contain literal runs of spaces.
-        return text.startsWith('屏幕 s') && !line.trimLeft().startsWith('V')
+        return text.startsWith('屏幕 s') && !line.trimLeft().startsWith('V') && !_numberedOcr.hasMatch(line)
             ? row.replaceAll(_newJoinedElement, '   ')
             : row;
       })
@@ -60,6 +65,26 @@ class PhoneOperatorScreen {
       evidence.add(row);
     }
     return evidence.isEmpty ? null : evidence;
+  }
+
+  /// Bind only the first element number; joined elements and label numbers stay literal.
+  List<String>? verifyEvidenceRows(List<String> quotes) {
+    String? withoutNumber(String row) {
+      final trimmed = row.trim();
+      if (!_rowNumber.hasMatch(trimmed)) return null;
+      return trimmed.replaceFirstMapped(_rowNumber, (match) => match[1]!);
+    }
+
+    final rows = const LineSplitter().convert(text).where(_element.hasMatch);
+    final evidence = <String>[];
+    for (final quote in quotes) {
+      final expected = withoutNumber(quote);
+      if (expected == null) return null;
+      final matches = rows.where((row) => withoutNumber(row) == expected).toList();
+      if (matches.length != 1) return null;
+      evidence.add(matches.single);
+    }
+    return verifyEvidence(evidence);
   }
 }
 
@@ -85,7 +110,18 @@ class PhoneOperatorContext {
 
   PhoneOperatorScreen get current => _screens.last;
 
-  void replaceCurrent(PhoneOperatorScreen screen) => _screens.last = screen;
+  void replaceCurrent(PhoneOperatorScreen screen, {bool sourceReadDenied = false, bool withholdCollected = false}) {
+    if (sourceReadDenied) {
+      // Old observations have no per-row provenance. Keep one action/status receipt per step.
+      steps.setAll(0, _receipts);
+      _screens
+        ..clear()
+        ..add(screen);
+    } else {
+      _screens.last = screen;
+    }
+    if (sourceReadDenied || withholdCollected) withholdCollections();
+  }
 
   void withholdCollections() {
     collected.clear();
@@ -101,21 +137,14 @@ class PhoneOperatorContext {
     String? receipt,
   }) {
     if (sourceReadDenied) {
-      // Prior screens and selector details have no per-row provenance. Keep the
-      // action/status receipts and their count for progress and the step budget.
-      steps.setAll(0, _receipts);
-      _screens
-        ..clear()
-        ..add(screen);
-    }
-    _receipts.add(receipt ?? summary);
-    if (sourceReadDenied || withholdCollected) {
-      // Earlier collections carry no per-item source to recheck for this invocation.
+      replaceCurrent(screen, sourceReadDenied: true);
+    } else if (withholdCollected) {
       withholdCollections();
     } else if (data != null && data.isNotEmpty) {
       collected.add(data);
       _pendingData.add(data);
     }
+    _receipts.add(receipt ?? summary);
     steps.add(summary.replaceAll(RegExp(r'[\r\n]+'), ' '));
     if (identical(screen, current)) return;
     if (_screens.length == 2) _screens.removeAt(0);

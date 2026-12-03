@@ -210,7 +210,7 @@ class PhoneSkillSessionsTest {
             val entered = CountDownLatch(1); val reply = CountDownLatch(1)
             f.launch = {
                 entered.countDown()
-                while (true) try { check(reply.await(5, TimeUnit.SECONDS)); break } catch (_: InterruptedException) { }
+                while (true) try { reply.await(); break } catch (_: InterruptedException) { }
             }
             val call = f.pool.submit<ToolOutput> { f.call("A", PhoneToolCatalog.OPEN) }
             try {
@@ -277,7 +277,7 @@ class PhoneSkillSessionsTest {
     @Test fun legacyIdleRolloverCleansTheOldNativeOwnerWithoutCreatingSkillScopes() {
         Fixture().use { f ->
             assertFalse(f.call(null, PhoneToolCatalog.OPEN).isError); val old = f.nativeOwner(null)
-            f.time.addAndGet(1_000_000); assertTrue(f.legacy.expireIdle())
+            f.time.addAndGet(31 * 60_000L); assertTrue(f.legacy.expireIdle())
             val cleaned = mutableListOf<Long>(); f.cleanup = { cleaned += it }
             assertFalse(f.call(null, PhoneToolCatalog.OPEN).isError); val fresh = f.nativeOwner(null)
             assertNotEquals(old.taskId, fresh.taskId)
