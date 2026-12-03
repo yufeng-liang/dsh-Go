@@ -74,9 +74,15 @@ jobs:
           ls "$ANDROID_NDK_HOME" | head
           # 版本号跟随 app/pubspec.yaml（此前硬编码 1.0.15 会与仓库版本脱节）。
           tooling/build-apk.sh --release -f arm64 --no-companion
+      - name: Rename final APK for the artifact
+        run: |
+          set -euo pipefail
+          src=app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          dst=app/build/app/outputs/flutter-apk/dsh-go-arm64-release.apk
+          cp "$src" "$dst"
       - uses: actions/upload-artifact@v4
         with:
-          name: dsh-go-intelligent-ui-arm64
-          path: app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          name: dsh-go-arm64-release
+          path: app/build/app/outputs/flutter-apk/dsh-go-arm64-release.apk
           if-no-files-found: error
           retention-days: 3
