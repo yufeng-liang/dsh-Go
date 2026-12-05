@@ -365,6 +365,25 @@ class PhoneCorePromptOwnerTest {
         assertEquals(0, main.reads)
     }
 
+    @Test fun unavailableManualReviewKeepsTheAttemptWithoutStoppingOrRetrying() =
+        unresolvedManualReview(HandoffResult.UNAVAILABLE, "review-unavailable")
+
+    @Test fun dismissedManualReviewPreservesTheAttemptWithoutStoppingOrRetrying() =
+        unresolvedManualReview(HandoffResult.DISMISSED, "review-dismissed")
+
+    private fun unresolvedManualReview(outcome: HandoffResult, decision: String) {
+        reviewRequired = true
+        handoff = { outcome }
+        val result = openApp()
+        assertTrue(result.isError)
+        assertTrue(result.text.contains("launched"))
+        assertEquals(decision, core.log.last()?.decision)
+        assertEquals(1, launches)
+        assertEquals(1, asked)
+        assertEquals(0, main.reads)
+        assertFalse(tasks.isStopped())
+    }
+
     @Test fun interruptedManualReviewPreservesTheAttempt() {
         reviewRequired = true
         handoff = { throw InterruptedException("manual review interrupted") }
@@ -689,6 +708,23 @@ class PhoneCorePromptOwnerTest {
         assertEquals(1, main.reads)
     }
 
+    @Test fun unavailableHandoffDoesNotClaimAUserStopOrContinueTheStep() =
+        unresolvedHandoff(HandoffResult.UNAVAILABLE, "refused:no-gate")
+
+    @Test fun dismissedHandoffDoesNotGrantContinuationOrStartAStopHold() =
+        unresolvedHandoff(HandoffResult.DISMISSED, "dismissed")
+
+    private fun unresolvedHandoff(outcome: HandoffResult, decision: String) {
+        handoff = { outcome }
+        val result = handoffCall()
+        assertTrue(result.isError)
+        assertEquals(decision, core.log.last()?.decision)
+        assertEquals(1, asked)
+        assertEquals(0, main.reads + main.writes)
+        assertTrue(tasks.isActive)
+        assertFalse(tasks.isStopped())
+    }
+
     @Test fun replacedTaskCannotContinueOldHandoffOrReadItsSuccessor() {
         handoff = { replace(); HandoffResult.CONTINUE }
         assertTrue(handoffCall().isError)
@@ -752,7 +788,7 @@ class PhoneCorePromptOwnerTest {
     @Test fun missingTapXYObservationNamesTheActualRequiredParameter() {
         val result = core.call(PhoneToolCatalog.TAP_XY, mapOf("x" to 1, "y" to 2))
         assertTrue(result.isError)
-        assertEquals("缺少 observation（屏幕号，如 s7）。先调用 screen 拿到屏幕号。", result.text)
+        assertEquals("缺少 observation（屏幕号，如 s7）。先核对本任务最近一次实际返回的截图编号。需要新图时，主屏用 screen(image:true)，后台用 screen(image:true, background:true)。", result.text)
         assertEquals(0, asked)
         assertEquals(0, main.writes)
     }
@@ -760,9 +796,21 @@ class PhoneCorePromptOwnerTest {
     @Test fun screenIsNotAnAliasForTapXYObservation() {
         val result = core.call(PhoneToolCatalog.TAP_XY, mapOf("screen" to "s1", "x" to 1, "y" to 2))
         assertTrue(result.isError)
-        assertEquals("缺少 observation（屏幕号，如 s7）。先调用 screen 拿到屏幕号。", result.text)
+        assertEquals("缺少 observation（屏幕号，如 s7）。先核对本任务最近一次实际返回的截图编号。需要新图时，主屏用 screen(image:true)，后台用 screen(image:true, background:true)。", result.text)
         assertEquals(0, asked)
         assertEquals(0, main.writes)
+    }
+
+    @Test fun invalidImageNumberOffersBothImageRoutesWithoutReadingOrSending() {
+        val result = core.call(PhoneToolCatalog.TAP_XY, mapOf("observation" to "?", "x" to 1, "y" to 2))
+        assertTrue(result.isError)
+        assertTrue(result.text.contains("先核对本任务最近一次实际返回的截图编号。需要新图时，主屏用 screen(image:true)，后台用 screen(image:true, background:true)。"))
+        val focus = core.call(PhoneCore.FOCUS_TEXT, mapOf("observation" to "?", "text" to "hello"))
+        assertTrue(focus.isError)
+        assertEquals("屏幕号「?」不对：主屏以 s 开头（如 s7），后台屏以 b 开头（如 b3）。先调用 screen 拿到屏幕号。", focus.text)
+        assertEquals(0, asked)
+        assertEquals(0, main.reads + background.reads)
+        assertEquals(0, main.writes + background.writes)
     }
 
     @Test fun otherRequiredScreenArgumentsKeepTheirExistingName() {
@@ -1698,12 +1746,16 @@ class PhoneCorePromptOwnerTest {
         assertEquals(0, main.focusInputs)
     }
 
-    @Test fun focusRejectsBroadConsentAndClosesCapturedPlan() {
+    @Test fun focusAcceptsAppRoundConsentAndClosesEachCapturedPlan() {
         committedFocusScreen()
         confirm = { Decision.ALLOW_APP_FOR_TASK }
-        assertTrue(focusCall().isError)
-        assertEquals(0, main.focusInputs)
-        assertEquals(1, main.focusCloses)
+        assertFalse(focusCall().isError)
+        committedFocusScreen()
+        assertFalse(focusCall().isError)
+        assertEquals(1, asked)
+        assertTrue(focusRequests.single().allowRound)
+        assertEquals(2, main.focusInputs)
+        assertEquals(2, main.focusCloses)
         assertFalse(tasks.isStopped())
     }
 
@@ -1819,6 +1871,62 @@ class PhoneCorePromptOwnerTest {
         assertEquals(PhoneSkillOutcomes.Result.UNCHANGED, fixture.third.settle(fixture.second.invocation, terminal))
         val key = PhoneSkillOutcomes.Key(fixture.second.request.name, fixture.second.request.revision, fixture.second.bundle.routeSha256)
         assertEquals(1L, fixture.third.counts(key)!!.successes)
+    }
+    @Test fun replaySuccessfulClickReportsVerifiedThroughTheResultOutput() {
+        val fixture = replayFixture()
+        val out = executeReplay(fixture, bind = true)
+        assertFalse(out.text, out.isError)
+        assertEquals(1, main.writes)
+        assertEquals(PhoneSkillOutcomes.Outcome.SUCCESS, fixture.first.finish(fixture.second, true, 1L))
+        fixture.first.retryAccounting(fixture.third)
+        val output = PhoneSkillReplaySelections.output(fixture.first.snapshot(fixture.second))
+        assertFalse(output.text, output.isError)
+        val result = Json.parse(output.text) as Map<*, *>
+        assertEquals("succeeded", result["state"])
+        assertEquals(1L, result["completedSteps"])
+        assertEquals("verified", result["stepDispatch"])
+        val key = PhoneSkillOutcomes.Key(fixture.second.request.name, fixture.second.request.revision, fixture.second.bundle.routeSha256)
+        assertEquals(1L, fixture.third.counts(key)!!.successes)
+    }
+    @Test fun replayLaterUnverifiedClickReportsDispatchAfterAnEarlierVerifiedStep() {
+        val step = PhoneSkillRoute.Step(PhoneSkillRoute.Op.SELECT_OPTION, "app1", PhoneScreen.MAIN,
+            "navigation", "bottom-tabs", PhoneSkillRoute.Value.OptionLiteral("more"), PhoneSkillRoute.Post.OptionSelected)
+        val route = PhoneSkillRoute.Route("phone-task-" + "1".repeat(32), "2".repeat(32), "markor-navigation-v1",
+            listOf("app1"), emptyList(), listOf(step, step))
+        val fixture = replayFixture(preparedRoute = route)
+        val first = checkNotNull(main.replayPlan)
+        val second = object : SkillReplayPlan {
+            override val before = first.before.copy(id = "sReplaySecond")
+            override val target = checkNotNull(first.target).copy(screenId = before.id)
+            override val alreadySatisfied = false
+            override var attempted = false
+            override val post = SkillReplayPost.UNKNOWN
+            override fun perform(allowed: () -> Boolean): ActionResult {
+                check(allowed())
+                attempted = true
+                main.writes++
+                return ActionResult(true, "post unavailable", before)
+            }
+            override fun close() { }
+        }
+        // A later preparation owns a fresh plan; its attempt cannot inherit the first post proof.
+        main.replayPlan = object : SkillReplayPlan by first {
+            override fun perform(allowed: () -> Boolean) = first.perform(allowed).also { main.replayPlan = second }
+        }
+        val out = executeReplay(fixture, bind = true)
+        assertTrue(out.text, out.isError)
+        assertEquals(2, main.writes)
+        assertEquals(PhoneSkillOutcomes.Outcome.UNKNOWN, fixture.first.finish(fixture.second, false, 1L))
+        fixture.first.retryAccounting(fixture.third)
+        val output = PhoneSkillReplaySelections.output(fixture.first.snapshot(fixture.second))
+        assertTrue(output.text, output.isError)
+        val result = Json.parse(output.text) as Map<*, *>
+        assertEquals("unknown", result["state"])
+        assertEquals(1L, result["completedSteps"])
+        assertEquals("dispatched", result["stepDispatch"])
+        val key = PhoneSkillOutcomes.Key(fixture.second.request.name, fixture.second.request.revision, fixture.second.bundle.routeSha256)
+        assertEquals(0L, fixture.third.counts(key)!!.successes)
+        assertEquals(PhoneSkillOutcomes.Outcome.UNKNOWN, fixture.third.counts(key)!!.last)
     }
     @Test fun replayLatePolicyDenialStopsTheOriginalSingleAttempt() {
         val fixture = replayFixture(beforeAttempt = { policies = PhonePolicies(denyPackages = listOf("example.app")) })

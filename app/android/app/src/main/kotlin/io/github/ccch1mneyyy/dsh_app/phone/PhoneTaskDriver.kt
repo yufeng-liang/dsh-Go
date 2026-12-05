@@ -103,19 +103,22 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
                 result
             } finally { syncCurrentScope() }
         }
-        override fun acceptVisualObservation(screenId: String) {
+        private fun visualPublication(screenId: String, accept: Boolean) {
             current()
             if (!tasks.runIfCurrent(owner) {
                 synchronized(seen) {
                     val value = seen[driver.screen]
                     if (value != null && value.driver === driver && value.id == screenId &&
                         value.owner.taskId == owner.taskId && value.owner.lifecycle == owner.lifecycle) {
-                        driver.acceptVisualObservation(screenId) // Memory only; Tasks -> ledger -> driver state.
+                        // Memory only; Tasks -> ledger -> driver state.
+                        if (accept) driver.acceptVisualObservation(screenId) else driver.rejectVisualObservation(screenId)
                         tasks.syncVisualScope(owner, driver.screen, driver.visualScope(screenId))
                     }
                 }
             }) throw InterruptedException()
         }
+        override fun acceptVisualObservation(screenId: String) = visualPublication(screenId, true)
+        override fun rejectVisualObservation(screenId: String) = visualPublication(screenId, false)
         private fun syncCurrentScope() {
             tasks.runIfCurrent(owner) {
                 synchronized(seen) {
@@ -135,11 +138,21 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
             if (!owns(action.screenId)) return null
             val target = try { driver.coordinateTarget(action) } finally { syncCurrentScope() }
             current()
-            return target?.takeIf { owns(action.screenId) && driver.visualScope(action.screenId) == it.scope }
+            return target?.takeIf { owns(action.screenId) && (it.scope == null || driver.visualScope(action.screenId) == it.scope) }
         }
         override fun target(screenId: String, elementId: Int): TargetInfo? {
             current()
             return try { if (owns(screenId)) driver.target(screenId, elementId) else null } finally { syncCurrentScope() }
+        }
+        override fun resolveTarget(screenId: String, elementId: Int): Either<ActionResult, TargetInfo> {
+            current()
+            return try {
+                if (!owns(screenId)) Either.Left(ActionResult(false, "", staleSnapshot = true))
+                else when (val resolved = driver.resolveTarget(screenId, elementId)) {
+                    is Either.Left -> Either.Left(result(resolved.value))
+                    is Either.Right -> resolved.also { current() }
+                }
+            } finally { syncCurrentScope() }
         }
         override fun prepareFocusInput(screenId: String): Either<String, FocusInput> {
             current()

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.injectGuard
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -106,11 +107,11 @@ class PhonePrompts(
 
     private fun handoffFor(task: PhoneTasks, sessionId: String?, reason: String, timeoutMs: Long, cause: HandoffCause?, owner: PhoneTasks.Owner?,
                            enabled: () -> Boolean = this.enabled): HandoffResult {
-        if (Looper.myLooper() == Looper.getMainLooper()) return HandoffResult.STOP
-        val taskOwner = owner ?: return HandoffResult.STOP
-        if (!task.isCurrent(taskOwner)) return HandoffResult.STOP
+        if (Looper.myLooper() == Looper.getMainLooper()) return HandoffResult.UNAVAILABLE
+        val taskOwner = owner ?: return HandoffResult.UNAVAILABLE
+        if (!task.isCurrent(taskOwner)) return HandoffResult.UNAVAILABLE
         val ticket = arbiter.begin(null, task, PromptContent(PromptKind.HANDOFF, labelled(sessionId, reason).take(4096), cause = cause, sessionId = sessionId),
-            timeoutMs.coerceIn(1, 600_000), { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return HandoffResult.STOP
+            timeoutMs.coerceIn(1, 600_000), { enabled() && !locked() && task.isCurrent(taskOwner) }) ?: return HandoffResult.UNAVAILABLE
         schedule(ticket)
         val result = ticket.await()
         // Revocation/lock is not a user STOP. Reuse the worker interruption path.
@@ -119,7 +120,8 @@ class PhonePrompts(
             PromptOutcome.CONTINUE -> { onUserIntervened(taskOwner); HandoffResult.CONTINUE }
             PromptOutcome.STOPPED -> { onUserIntervened(taskOwner); HandoffResult.STOP }
             PromptOutcome.TIMEOUT -> HandoffResult.TIMEOUT
-            else -> HandoffResult.STOP
+            PromptOutcome.DISMISSED -> HandoffResult.DISMISSED
+            else -> HandoffResult.UNAVAILABLE
         }
     }
 
@@ -220,8 +222,8 @@ class PhonePrompts(
                 else main.postDelayed(this, 100)
             }
         }
-        ticket.onFinished { main.removeCallbacks(wait) }
         main.postDelayed(wait, 100)
+        ticket.onFinished { main.removeCallbacks(wait) }
     }
 
     /** Activity PendingIntent, not a receiver/service launching an Activity on a notification tap. */
@@ -230,7 +232,7 @@ class PhonePrompts(
         val nonce = intent.getStringExtra(EXTRA_NONCE) ?: return true
         val ticket = arbiter.current() ?: return true
         val p = ticket.presentation(nonce) ?: return true
-        if (!p.live || !p.shown) return true
+        if (!p.live || !p.shown || injectGuard.blocksNotificationChoice()) return true
         if (ticket.content.kind == PromptKind.REVIEW) p.choose(PromptChoice.OPEN)
         else {
             p.retire()

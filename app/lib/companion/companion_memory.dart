@@ -17,9 +17,28 @@ import 'companion_host_tasks.dart';
 import 'companion_memory_embeddings.dart';
 import 'companion_memory_worker.dart';
 import 'companion_public_lookup.dart';
+import 'companion_state.dart' show companionScreenOriginsProvider;
 import 'companion_widget.dart';
 
 const _screenMemoryKey = 'companion_screen_memory';
+const _memoryBudgetKey = 'companion_memory_budget';
+
+// All phone folders share this preference. Its cache changes before a platform
+// write settles, so another owner must wait for the save or its rollback.
+// Cleared once idle, so a later caller starts in its own zone instead of
+// chaining onto a future from one that has already ended.
+Future<void>? _budgetPreferencesTail;
+
+Future<T> _withBudgetPreferences<T>(FutureOr<T> Function() operation) {
+  final previous = _budgetPreferencesTail;
+  final next = previous == null ? Future<T>.sync(operation) : previous.then<T>((_) => operation());
+  final tail = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  _budgetPreferencesTail = tail;
+  tail.whenComplete(() {
+    if (identical(_budgetPreferencesTail, tail)) _budgetPreferencesTail = null;
+  });
+  return next;
+}
 
 /// Key by the absolute folder path, not Directory object identity. This
 /// provider stays alive across room visits; it owns the Dart connection. The
@@ -28,12 +47,21 @@ final companionMemoryOwnerProvider = FutureProvider.family<CompanionMemoryOwner,
   final root = Directory(rootPath);
   await root.create(recursive: true);
   final preferences = await SharedPreferences.getInstance();
+  final requestBudget = await _withBudgetPreferences(() {
+    final savedBudget = preferences.getString(_memoryBudgetKey);
+    return savedBudget == null
+        ? const CompanionMemoryBudget()
+        : CompanionMemoryBudget.fromJson(jsonDecode(savedBudget) as Map<String, Object?>);
+  });
   if (!ref.mounted) throw const DshClosedException('Memory owner closed');
+  final origins = ref.read(companionScreenOriginsProvider)..attach(preferences);
   final memory = CompanionMemoryOwner(
     CompanionMemoryStore(
       sqlite3.open('${root.path}/memory.sqlite'),
       nowMilliseconds: () => DateTime.now().millisecondsSinceEpoch,
       screenMemoryEnabled: preferences.getBool(_screenMemoryKey) ?? true,
+      requestBudget: requestBudget,
+      legacyScreenHost: origins.recordedHost,
     ),
     CompanionLocal.at(root),
   );
@@ -72,6 +100,9 @@ class CompanionMemoryOwner extends ChangeNotifier {
   Object? _room;
   bool _roomReady = false;
   bool _disposed = false;
+  /// The latest maintenance attempt in this room, its own notifier: a status
+  /// alone is not a memory change for the visit listening to this owner.
+  final maintenanceWork = ValueNotifier<CompanionMemoryWork?>(null);
   Timer? _rawEraseExpiryTimer;
   String? _rawEraseTimerId;
   int? _rawEraseTimerDeadline;
@@ -79,7 +110,54 @@ class CompanionMemoryOwner extends ChangeNotifier {
 
   bool get working => _worker?.busy == true;
 
+  /// The latest attempt in this room, including configuration and transient
+  /// failures. A readiness probe below can recheck after settings change.
+  CompanionMemoryWork? get lastMaintenanceWork => maintenanceWork.value;
+
+  Future<CompanionMemoryReadiness> maintenanceReadiness() async {
+    final room = _room;
+    if (_disposed || room == null) return (available: false, reason: 'inactive');
+    if (!_roomReady) return (available: false, reason: 'opening');
+    final result = await _worker!.readiness();
+    if (_disposed || !identical(_room, room) || !_roomReady) {
+      return (available: false, reason: 'room_changed');
+    }
+    return result;
+  }
+
   bool get screenMemoryEnabled => store.screenMemoryEnabled;
+
+  CompanionMemoryBudget get requestBudget => store.requestBudget;
+
+  /// After saving, applies to the next reservation without clearing usage.
+  Future<void> setRequestBudget(CompanionMemoryBudget budget) async {
+    budget.validate();
+    await _withBudgetPreferences(() async {
+      final preferences = await SharedPreferences.getInstance();
+      final previous = preferences.getString(_memoryBudgetKey);
+      final saved = jsonEncode(budget.toJson());
+      try {
+        if (!await preferences.setString(_memoryBudgetKey, saved)) {
+          throw StateError('memory allowance not saved');
+        }
+      } on Object {
+        // Roll back this attempt before another owner reads the preference.
+        if (preferences.getString(_memoryBudgetKey) != saved) rethrow;
+        try {
+          if (previous == null) {
+            await preferences.remove(_memoryBudgetKey);
+          } else {
+            await preferences.setString(_memoryBudgetKey, previous);
+          }
+        } on Object {
+          // Storage still unavailable: the original save error is the one to report.
+        }
+        rethrow;
+      }
+      store.setRequestBudget(budget);
+      changed();
+    });
+  }
 
   /// Applies at once; throws when the choice could not be kept for the next
   /// launch (Android's commit() can report false instead of throwing).
@@ -171,7 +249,10 @@ class CompanionMemoryOwner extends ChangeNotifier {
     String? characterId,
     bool ready = true,
   }) {
-    if (!identical(_room, room)) _worker?.cancel();
+    if (!identical(_room, room)) {
+      _worker?.cancel();
+      maintenanceWork.value = null;
+    }
     _room = room;
     _roomReady = ready;
     _route = transport;
@@ -183,6 +264,7 @@ class CompanionMemoryOwner extends ChangeNotifier {
       transport: () => _route!(),
       nowMilliseconds: _now,
       estimateTokens: estimateTokens,
+      onLocalMerge: changed,
       maintenanceTools: (turn, current, onCommitted) => CompanionAgentMemoryTools.maintenance(
         memory: this,
         turn: turn,
@@ -208,7 +290,7 @@ class CompanionMemoryOwner extends ChangeNotifier {
   Future<CompanionMemoryWork> extract(Object room, {bool forceTail = false, int? offsetMinutes}) async {
     if (!identical(_room, room) || !_roomReady) return CompanionMemoryWork.idle;
     final result = await _worker!.extract(forceTail: forceTail, offsetMinutes: offsetMinutes);
-    if (result == CompanionMemoryWork.committed) changed();
+    _recordMaintenanceWork(room, result, memoryChanged: result == CompanionMemoryWork.committed);
     return result;
   }
 
@@ -234,13 +316,16 @@ class CompanionMemoryOwner extends ChangeNotifier {
 
   Future<CompanionMemoryWork> consolidate(Object room, {int? offsetMinutes}) async {
     if (!identical(_room, room) || !_roomReady) return CompanionMemoryWork.idle;
-    final before = store.archive['memory_revision'];
-    try {
-      return await _worker!.consolidate(offsetMinutes: offsetMinutes);
-    } finally {
-      // A confirmed tool write survives a later network or budget stop.
-      if (!_disposed && store.archive['memory_revision'] != before) changed();
-    }
+    // The Agent adapter and local merge callback notify at actual commits.
+    final result = await _worker!.consolidate(offsetMinutes: offsetMinutes);
+    _recordMaintenanceWork(room, result, memoryChanged: false);
+    return result;
+  }
+
+  void _recordMaintenanceWork(Object room, CompanionMemoryWork? result, {required bool memoryChanged}) {
+    if (_disposed) return;
+    if (result != null && identical(_room, room)) maintenanceWork.value = result;
+    if (memoryChanged) changed();
   }
 
   void leave(Object room, {String? characterId, bool actualRoomLeave = false}) {
@@ -255,6 +340,7 @@ class CompanionMemoryOwner extends ChangeNotifier {
     _roomReady = false;
     _worker?.cancel();
     _room = null;
+    maintenanceWork.value = null;
     // A Visit leaves from inside its Page's dispose, while other pages over it
     // may be coming down in the same frame. Only a plan actually revoked here
     // is news to the listeners that remain; an ordinary leave stays quiet.
@@ -413,6 +499,7 @@ class CompanionMemoryOwner extends ChangeNotifier {
     required int offsetMinutes,
     required bool Function() isCurrent,
     String? explicitUserInput,
+    bool screenObservation = false,
   }) async {
     final revision = store.archive['control_revision']! as int;
     bool current() => !_disposed && isCurrent() && store.archive['control_revision'] == revision;
@@ -435,7 +522,7 @@ class CompanionMemoryOwner extends ChangeNotifier {
       for (final card in cards)
         if (card['topic_mode'] == 'never') card['topic_id']! as String,
     };
-    final selection = ranked == null
+    var selection = ranked == null
         ? selectMemoryContext(cards, input: input, nowMs: _now(), controlRevision: revision, explicitTopicIds: explicit)
         : selectRankedMemoryContext(
             cards,
@@ -444,11 +531,26 @@ class CompanionMemoryOwner extends ChangeNotifier {
             controlRevision: revision,
             explicitTopicIds: explicit,
           );
+    if (screenObservation) {
+      // A ranking always returns its nearest candidates, even for an unrelated
+      // screen. Match stored keywords or a visible app/title/name line in the
+      // story itself; older cards may have no separate keywords.
+      final stories = selectMemoryContext(
+        cards.where((card) => card['collection'] == 'our_story').toList(),
+        input: input, nowMs: _now(), controlRevision: revision, explicitTopicIds: explicit,
+        limit: 2, includePinnedPreferences: false, literalTerms: input.split('\n'),
+      );
+      final ordinary = {for (final card in cards) if (card['collection'] != 'our_story') card['id']};
+      selection = selectRankedMemoryContext(
+        cards, rankedIds: [...stories.ids, ...selection.ids.where(ordinary.contains)],
+        nowMs: _now(), controlRevision: revision, explicitTopicIds: explicit, limit: 3,
+      );
+    }
     final local = DateTime.fromMillisecondsSinceEpoch(_now() + offsetMinutes * 60000, isUtc: true);
     final today = DateTime.utc(local.year, local.month, local.day);
     final firstDay = today.subtract(const Duration(days: 2)).toIso8601String().substring(0, 10);
     final todayKey = today.toIso8601String().substring(0, 10);
-    final fixed = store.memoryFixedLayerCards(
+    final fixed = screenObservation ? const <MemoryRow>[] : store.memoryFixedLayerCards(
       characterId: characterId,
       fromDay: firstDay,
       beforeDay: todayKey,
@@ -552,6 +654,7 @@ class CompanionMemoryOwner extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    maintenanceWork.dispose();
     store.invalidateRawErase();
     _cancelRawEraseExpiry();
     _room = null;

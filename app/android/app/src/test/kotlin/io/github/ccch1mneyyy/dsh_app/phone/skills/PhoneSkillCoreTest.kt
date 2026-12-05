@@ -37,6 +37,8 @@ class PhoneSkillCoreTest {
                           private val clock: () -> Long = SerialWorker::now) : AutoCloseable {
         val tasks = PhoneTasks()
         var approve = true
+        var confirmations = 0
+        var onConfirm: () -> Unit = {}
         var field = TargetInfo("b1", 1, "按钮", "搜索", "example.app", "PRIVATE_APP", false, false, false)
         var result = ActionResult(true, "PRIVATE_RESULT", ScreenSnapshot("b2", "PRIVATE_SCREEN", "PRIVATE_APP", "example.app"))
         var perform: () -> Unit = {}
@@ -46,6 +48,7 @@ class PhoneSkillCoreTest {
         var mainDriver: PhoneDriver? = null
         var resolveSkill: ((String, Map<String, Any?>, PhoneTasks.Owner, (PhonePlan) -> Unit) -> Either<String, PhonePlan>)? = null
         var recordPlan: (PhoneTasks.Owner, PhonePlan, PhonePlanResult, Int?, Int?) -> Unit = { _, _, _, _, _ -> }
+        var repairTarget: (PhoneTasks.Owner) -> PlanAction.Tap? = { null }
         val driver = object : PhoneDriver {
             override val screen = PhoneScreen.BACKGROUND
             override fun availability() = Availability(true)
@@ -81,7 +84,11 @@ class PhoneSkillCoreTest {
             override fun policies() = PhonePolicies(confirmMode = ConfirmMode.ASK)
             override fun isLocked() = false
             override fun gate() = object : UserGate {
-                override fun confirm(request: ConfirmRequest) = if (approve) Decision.ALLOW_ONCE else Decision.DENY
+                override fun confirm(request: ConfirmRequest): Decision {
+                    confirmations++
+                    onConfirm()
+                    return if (approve) Decision.ALLOW_ONCE else Decision.DENY
+                }
                 override fun handoff(reason: String, timeoutMs: Long) = HandoffResult.CONTINUE
                 override fun status(text: String?) {}
             }
@@ -99,6 +106,7 @@ class PhoneSkillCoreTest {
                     ?: super<PhoneEnv>.resolvePlanSkill(name, params, owner, onPrepared)
             override fun recordPlanRun(owner: PhoneTasks.Owner, plan: PhonePlan, result: PhonePlanResult,
                                        traceStart: Int?, traceEnd: Int?) = recordPlan(owner, plan, result, traceStart, traceEnd)
+            override fun skillRepairTarget(owner: PhoneTasks.Owner) = repairTarget(owner)
         }, tasks, ActionLog(), worker)
         fun tap() = core.call(PhoneToolCatalog.TAP, mapOf("screen" to "b1", "id" to 1))
         fun snapshot() = core.skillTrace.snapshot(tasks.activeOwner()!!)!!
@@ -532,7 +540,7 @@ class PhoneSkillCoreTest {
                         "globalFacts=${sourceFacts.size} labelFacts=${labelFacts.size} " +
                         "work=${labelFacts.sumOf { it.work.toLong() }} retained=${labelFacts.sumOf { it.retainedBytes.toLong() }}")
                     assertTrue(sourceFacts.isEmpty())
-                    assertEquals(if (clippedInputName) parameterName else displayedInputName, savedParameter.label)
+                    assertEquals(if (clippedInputName) "" else displayedInputName, savedParameter.label)
 
                     val replayDevice = device(newInput)
                     f.mainDriver = replayDevice
@@ -741,7 +749,7 @@ class PhoneSkillCoreTest {
                         "savedTarget=${Json.write(script.steps.last()["on"])} " +
                         "training=[${trainingDevice.actions},${trainingDevice.screenReads},${trainingDevice.captureNodes},${clock.waitMs},${clock.now}]")
                     assertEquals(second, script.steps.last()["on"])
-                    assertTrue(script.parameters.all { it.label == it.name })
+                    assertTrue(script.parameters.all { it.label.isEmpty() })
                     val replayDevice = device("new primary", "new destination")
                     f.mainDriver = replayDevice
                     val replayKey = PhoneSkillRuns.Key("chat", "replay-two-fields")
@@ -819,6 +827,52 @@ class PhoneSkillCoreTest {
         }
     }
 
+    @Test fun aNumberedRecoveryRegionMayAddObservedLocatorFields() {
+        for (role in listOf(null, "list")) RepairFixture(regionRole = role, regionLabel = "Main actions").use { f ->
+            val failed = f.invoke(mapOf("skill" to f.saved.document.name))
+            assertEquals(PlanOutcome.NOT_FOUND, failed.outcome)
+            val screenId = checkNotNull(Regex("^屏幕 ([sb][0-9]+)").find(checkNotNull(failed.screen))).groupValues[1]
+            val screen = checkNotNull(f.device.runtimeFrame(screenId)).formatted
+            val region = screen.elements.single { it.viewId == f.id("main_actions") }
+            val missed = f.script.bind(emptyMap()).steps.last()
+            val wanted = (missed.action as PlanAction.Tap).on as PlanSelector.Literal
+            val numbered = wanted.copy(within = PlanSelector.Id(screenId, region.id))
+            val steps = f.recovery.dropLast(1) + (f.recovery.last() + ("on" to numbered.toJson()))
+            val recovered = f.invoke(mapOf("steps" to steps))
+            assertEquals(PlanOutcome.DONE, recovered.outcome)
+            val actual = checkNotNull(recovered.steps.last().resolved)
+            val originalRegion = wanted.within as PlanSelector.Literal
+            val observedRegion = actual.within as PlanSelector.Literal
+            assertEquals(wanted.copy(within = observedRegion), actual)
+            assertEquals(originalRegion.viewId, observedRegion.viewId)
+            assertNull(originalRegion.text)
+            assertEquals("Main actions", observedRegion.text)
+            assertEquals("list", observedRegion.role)
+            assertNotEquals(originalRegion, observedRegion)
+            assertEquals(missed.expect, recovered.steps.last().satisfiedExpect)
+            val drained = f.drain()
+            assertNotNull(drained.repair)
+            val cost = listOf(f.device.actions.toLong(), f.device.screenReads.toLong(), f.clock.now, f.clock.waitMs)
+            assertEquals(mapOf("draftSkipped" to "followed"), f.finish(drained))
+            assertEquals(cost, listOf(f.device.actions.toLong(), f.device.screenReads.toLong(), f.clock.now, f.clock.waitMs))
+            val saved = f.reopen().get(f.saved.document.name)
+            assertEquals(2, PhoneSkillScript.parse(checkNotNull(saved.script)).revision)
+            assertEquals(1, saved.history.size)
+            assertFalse(saved.status.needsRelearn)
+            assertEquals(3, f.device.actions)
+            assertEquals(2, f.calls.size)
+
+            f.device.afterUser(f.initial)
+            val nextOwner = (f.fixture.tasks.begin() as PhoneTasks.Begin.Go).owner
+            f.runs.start(nextOwner, "chat", "numbered-region-replay")
+            assertEquals(PlanOutcome.DONE, f.invoke(mapOf("skill" to f.saved.document.name), nextOwner).outcome)
+            f.worker.drained()
+            f.device.assertFinished()
+            assertEquals(6, f.device.actions)
+            assertEquals(3, f.calls.size)
+        }
+    }
+
     @Test fun aReadOnlyRecoveryCannotUseThreePrefixActionsToReplaceTheMissingTap() {
         RepairFixture(prefixCount = 3).use { f ->
             val failed = f.invoke(mapOf("skill" to f.saved.document.name))
@@ -846,6 +900,47 @@ class PhoneSkillCoreTest {
             assertTrue(saved.status.needsRelearn)
             assertTrue(saved.history.isEmpty())
             assertTrue(f.reopen().list().drafts.isEmpty())
+        }
+    }
+
+    @Test fun aNumberedRecoveryDoesNotRepairAnAmbiguousDeclaredRegionAtDispatch() {
+        RepairFixture(regionLabel = "Main actions", ambiguousRecoveryRegion = true).use { f ->
+            val missed = f.invoke(mapOf("skill" to f.saved.document.name))
+            assertEquals(PlanOutcome.NOT_FOUND, missed.outcome)
+            val recovered = f.invoke(mapOf("steps" to f.numberedRecovery(missed)))
+            assertEquals(PlanOutcome.DONE, recovered.outcome)
+            assertEquals(3, f.device.actions)
+            assertEquals(3, f.fixture.confirmations)
+            assertTrue(f.regionAddedAfterResolution)
+            val drained = f.drain()
+            assertNull(drained.repair)
+            assertEquals(mapOf("draftSkipped" to "followed"), f.finish(drained))
+            val saved = f.reopen().get(f.saved.document.name)
+            assertEquals(1, PhoneSkillScript.parse(checkNotNull(saved.script)).revision)
+            assertTrue(saved.history.isEmpty())
+        }
+    }
+
+    @Test fun aNumberedRecoveryKeepsTheProvenDeclaredRegionWhenItsObservedLabelChanges() {
+        RepairFixture(regionLabel = "12 results", replayRegionLabel = "13 results").use { f ->
+            val missed = f.invoke(mapOf("skill" to f.saved.document.name))
+            assertEquals(PlanOutcome.NOT_FOUND, missed.outcome)
+            assertEquals(PlanOutcome.DONE, f.invoke(mapOf("steps" to f.numberedRecovery(missed))).outcome)
+            val drained = f.drain()
+            assertNotNull(drained.repair)
+            assertEquals(mapOf("draftSkipped" to "followed"), f.finish(drained))
+            f.device.afterUser(f.replayInitial)
+            val owner = (f.fixture.tasks.begin() as PhoneTasks.Begin.Go).owner
+            f.runs.start(owner, "chat", "changed-region-label-replay")
+            assertEquals(PlanOutcome.DONE, f.invoke(mapOf("skill" to f.saved.document.name), owner).outcome)
+            f.worker.drained()
+            f.device.assertFinished()
+            assertEquals(6, f.device.actions)
+            assertEquals(6, f.fixture.confirmations)
+            val saved = PhoneSkillScript.parse(checkNotNull(f.reopen().get(f.saved.document.name).script))
+            val originalRegion = ((f.script.bind(emptyMap()).steps.last().action as PlanAction.Tap).on as PlanSelector.Literal).within
+            val savedRegion = ((saved.bind(emptyMap()).steps.last().action as PlanAction.Tap).on as PlanSelector.Literal).within
+            assertEquals(originalRegion, savedRegion)
         }
     }
 
@@ -1128,7 +1223,9 @@ class PhoneSkillCoreTest {
             assertNotNull(PhoneSkillScriptCompiler.compileRepair(drained.trace, repair.original, repair.plans, emptyList()))
             val deviceBefore = listOf(f.device.actions.toLong(), f.device.screenReads.toLong(),
                 f.device.captureNodes, f.clock.waitMs, f.clock.now)
-            assertNull(f.finish(drained)["ticket"])
+            val reply = f.finish(drained)
+            assertEquals(mapOf("draftSkipped" to "repair"), reply)
+            assertNull(reply["ticket"])
             val repaired = f.reopen().get(f.saved.document.name)
             assertEquals(2, PhoneSkillScript.parse(checkNotNull(repaired.script)).revision)
             assertEquals(1, repaired.history.size)
@@ -1473,7 +1570,10 @@ class PhoneSkillCoreTest {
     /** The device describes both executions. All results, tracing and scoring still come from Core. */
     private class RepairFixture(prefix: Boolean = true, prefixCount: Int = if (prefix) 1 else 0,
                                 private val targetMatch: TargetMatch = TargetMatch.SAME,
-                                registerRead: Boolean = true, coordinateNavigation: Boolean = false) : AutoCloseable {
+                                registerRead: Boolean = true, coordinateNavigation: Boolean = false,
+                                regionRole: String? = "list", private val regionLabel: String? = null,
+                                private val ambiguousRecoveryRegion: Boolean = false,
+                                private val replayRegionLabel: String? = regionLabel) : AutoCloseable {
         private val folder = TemporaryFolder().apply { create() }
         val root = folder.newFolder("rootfs").also { File(it, "root/.dsh").mkdirs() }
         private val native = folder.newFolder("native")
@@ -1482,7 +1582,7 @@ class PhoneSkillCoreTest {
         fun id(label: String) = "${DeviceFrame.PACKAGE}:id/${label.lowercase()}"
         fun guest(file: String) = File(root, "root/.dsh/skills/${saved.document.name}/$file")
         private val terminalLabel = if (prefix) "Second" else "Third"
-        private val region = PlanSelector.Literal(viewId = id("main_actions"), role = "list")
+        private val region = PlanSelector.Literal(viewId = id("main_actions"), role = regionRole)
         private val originalTarget = PlanSelector.Literal(text = "Continue", viewId = id("Missing"),
             role = "button", within = region)
         private fun selector(label: String): PlanSelector.Literal = when {
@@ -1496,7 +1596,7 @@ class PhoneSkillCoreTest {
             }
             else -> PlanSelector.Literal(viewId = id(label))
         }
-        fun frame(label: String): DeviceFrame {
+        fun frame(label: String, regionLabel: String? = this.regionLabel, duplicateRegion: Boolean = false): DeviceFrame {
             val selected = selector(label)
             val secondary = (selected.within as? PlanSelector.Literal)?.viewId == id("secondary_actions")
             val button = UiNode(ref = 1, className = "android.widget.Button", text = selected.text ?: label,
@@ -1507,10 +1607,15 @@ class PhoneSkillCoreTest {
                     bounds = Box(0, 100 + index * 50, 300, 140 + index * 50))
             }
             val children = if (targetMatch == TargetMatch.UNANCHORED) listOf(button) + navigation else {
-                val primary = UiNode(ref = 100, className = "android.widget.ListView", viewId = id("main_actions"),
+                val primary = UiNode(ref = 100, className = "android.widget.ListView", viewId = id("main_actions"), desc = regionLabel,
                     bounds = Box(0, 0, 400, 400), scrollable = true,
                     children = (if (secondary) emptyList() else listOf(button)) + navigation)
-                if (!secondary) listOf(primary) else listOf(primary,
+                if (duplicateRegion) listOf(primary,
+                    UiNode(ref = 200, className = "android.widget.ListView", viewId = id("main_actions"), desc = "Other actions",
+                        bounds = Box(0, 500, 400, 800), scrollable = true,
+                        children = listOf(UiNode(ref = 201, className = "android.widget.Button", text = "Continue",
+                            viewId = id("Missing"), bounds = Box(0, 520, 300, 580), clickable = true))))
+                else if (!secondary) listOf(primary) else listOf(primary,
                     UiNode(ref = 200, className = "android.widget.ListView", viewId = id("secondary_actions"),
                         bounds = Box(0, 500, 400, 800), scrollable = true, children = listOf(button)))
             }
@@ -1534,12 +1639,13 @@ class PhoneSkillCoreTest {
             PhoneSkillOrigin("chat", 1), script = script.toMap()).id)
         val clock = BenchmarkClock()
         val initial = frame(prefixLabels.firstOrNull() ?: "First")
+        val replayInitial = frame(prefixLabels.firstOrNull() ?: "First", replayRegionLabel)
         private val route = prefixLabels + if (prefix) listOf("First", "Second", "Complete")
             else listOf("First", "Second", "Third", "Complete")
-        private val transitions = route.zipWithNext().map { (from, to) ->
-            DeviceTransition(PhoneToolCatalog.TAP, selector(from).viewId, frame(to), readyMs = 0, eventsMs = listOf(0))
+        private fun transitions(regionLabel: String?) = route.zipWithNext().map { (from, to) ->
+            DeviceTransition(PhoneToolCatalog.TAP, selector(from).viewId, frame(to, regionLabel), readyMs = 0, eventsMs = listOf(0))
         }
-        val device = ScriptedPhoneDriver(clock, initial, transitions + transitions, BenchmarkWaitPolicy.RUNTIME)
+        val device = ScriptedPhoneDriver(clock, initial, transitions(regionLabel) + transitions(replayRegionLabel), BenchmarkWaitPolicy.RUNTIME)
         val coordinateDispatches = mutableListOf<PhoneAction>()
         val coordinateAdmissions = mutableListOf<Boolean>()
         var coordinateClaims = 0
@@ -1548,6 +1654,9 @@ class PhoneSkillCoreTest {
         // Device contract only: Core must convert this target and apply its ordinary coordinate
         // confirmation. The same simulated device supplies the resulting page and wait receipt.
         private val coordinateDevice = object : PhoneDriver by device {
+            override fun resolveTarget(screenId: String, elementId: Int): Either<ActionResult, TargetInfo> =
+                super<PhoneDriver>.resolveTarget(screenId, elementId)
+
             override fun target(screenId: String, elementId: Int): TargetInfo? {
                 val target = device.target(screenId, elementId) ?: return null
                 if (target.viewId != id("First")) return target
@@ -1591,8 +1700,24 @@ class PhoneSkillCoreTest {
         val worker = PhoneSkillPlanResolverTest.Worker(store)
         val calls = mutableListOf<PhonePlanResult>()
         val ranges = mutableListOf<Pair<Int?, Int?>>()
+        var regionAddedAfterResolution = false
+            private set
         init {
             fixture.mainDriver = if (coordinateNavigation) coordinateDevice else device
+            fixture.repairTarget = runs::repairTarget
+            fixture.onConfirm = {
+                if (ambiguousRecoveryRegion && fixture.confirmations == route.size - 1) {
+                    // This device event happens after the interpreter resolved its unique public
+                    // region and before the driver's real final target capture.
+                    val next = frame(terminalLabel, regionLabel, duplicateRegion = true)
+                    val formatted = ScreenFormat.format(ScreenInput("s0", DeviceFrame.LABEL, DeviceFrame.PACKAGE,
+                        400, 800, false, next.windows))
+                    check(formatted.elements.count { it.kind == ElementKind.LIST && it.viewId == id("main_actions") } == 2)
+                    check(PhoneSelector.resolve(region, formatted) is SelectorResolution.Ambiguous)
+                    device.afterUser(next)
+                    regionAddedAfterResolution = true
+                }
+            }
             if (registerRead) runs.readSaved(key, listOf(saved), epoch)
             fixture.resolveSkill = { name, params, actualOwner, accept ->
                 PhoneSkillPlanResolver.resolve(name, params, actualOwner, runs, worker, accept)
@@ -1605,6 +1730,14 @@ class PhoneSkillCoreTest {
         }
         fun invoke(args: Map<String, Any?>, actualOwner: PhoneTasks.Owner = owner): PhonePlanResult =
             checkNotNull(fixture.core.call(PhoneToolCatalog.RUN, args, actualOwner).nativePlanResult)
+        fun numberedRecovery(missed: PhonePlanResult): List<Map<String, Any?>> {
+            val screenId = checkNotNull(Regex("^屏幕 ([sb][0-9]+)").find(checkNotNull(missed.screen))).groupValues[1]
+            val screen = checkNotNull(device.runtimeFrame(screenId)).formatted
+            val region = screen.elements.single { it.viewId == id("main_actions") }
+            val wanted = (script.bind(emptyMap()).steps.last().action as PlanAction.Tap).on as PlanSelector.Literal
+            val numbered = wanted.copy(within = PlanSelector.Id(screenId, region.id))
+            return recovery.dropLast(1) + (recovery.last() + ("on" to numbered.toJson()))
+        }
         fun drain(completion: String = "completed"): PhoneSkillRuns.Drained {
             check(runs.complete(owner, epoch, completion))
             fixture.tasks.finish(owner.taskId)

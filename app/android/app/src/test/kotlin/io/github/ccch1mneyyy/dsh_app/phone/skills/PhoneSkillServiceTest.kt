@@ -3,6 +3,7 @@ package io.github.ccch1mneyyy.dsh_app.phone.skills
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneAction
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneScreen
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
+import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PhonePlanResult
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanStepResult
@@ -93,17 +94,49 @@ class PhoneSkillServiceTest {
         assertTrue(events.isEmpty())
     }
 
-    @Test fun aTraceGapIsReportedBeforeItsVoidOutcome() {
+    @Test fun traceGapsKeepTheirSpecificFinishReasonBeforeTheVoidOutcome() {
+        val s = store()
+        fun check(reason: String, causeGap: () -> Unit) {
+            val epoch = start()
+            repeat(3) { action(traceApp) }
+            causeGap()
+            val drained = finish(epoch)
+            assertEquals("void", drained.outcome)
+            assertEquals(reason, drained.trace.gap?.name)
+            assertSkipped("gap:$reason", service.engine(mapOf("op" to "finish", "draft" to true,
+                "observationComplete" to true), s, epoch, drained))
+            assertTrue(s.list().drafts.isEmpty())
+            assertTrue(events.isEmpty())
+        }
+        check("UNSUPPORTED_EFFECT") { trace.markIncomplete(owner) }
+        check("SECRET_TARGET") {
+            val field = TargetInfo("s1", 1, "输入框", "", traceApp, null,
+                isPassword = true, isSecretField = false, isEditable = true)
+            trace.beginAction(owner, PhoneAction.Tap("s1", 1), field)
+        }
+        check("LIMIT") { repeat(PhoneTaskTrace.MAX_STEPS) { action(traceApp) } }
+        check("UNCERTAIN_RESULT") { trace.fail(trace.beginAction(owner, PhoneAction.Tap("s1", 1), null)) }
+    }
+
+    @Test fun userInterventionWithoutAmbiguousReadsOrTraceGapReportsOutcome() {
         val s = store()
         val epoch = start()
         repeat(3) { action(traceApp) }
-        trace.markIncomplete(owner, PhoneTaskTrace.Gap.UNCERTAIN_RESULT)
+        trace.userIntervened(owner)
         val drained = finish(epoch)
         assertEquals("void", drained.outcome)
-        assertEquals(PhoneTaskTrace.Gap.UNCERTAIN_RESULT, drained.trace.gap)
-        assertSkipped("gap:UNCERTAIN_RESULT", service.engine(mapOf("op" to "finish", "draft" to true,
+        assertFalse(drained.replayOnly)
+        assertNull(drained.followed)
+        assertNull(drained.repair)
+        assertFalse(drained.ambiguous)
+        assertNull(drained.trace.gap)
+        assertTrue(drained.trace.userIntervened)
+        assertEquals(3, drained.trace.steps.count { it.receipt == PhoneTaskTrace.Receipt.RETURNED_OK })
+        assertFalse(drained.trace.canLearn)
+        assertSkipped("outcome", service.engine(mapOf("op" to "finish", "draft" to true,
             "observationComplete" to true), s, epoch, drained))
         assertTrue(s.list().drafts.isEmpty())
+        assertTrue(s.list().skills.isEmpty())
         assertTrue(events.isEmpty())
     }
 
@@ -244,6 +277,32 @@ class PhoneSkillServiceTest {
             service.engine(mapOf("op" to "offer", "ticket" to ticket, "response" to response), s, epoch, null)
             fail("Ticket used twice")
         } catch (e: PhoneSkillProblem) { assertEquals("changed", e.code) }
+    }
+
+    @Test fun updateReferencesKeepPendingDraftsFirstThenEnabledSavedSkills() {
+        val s = store()
+        val from = PhoneSkillOrigin(key.session, owner.taskId)
+        val notes = install(s)
+        val calendar = s.accept(s.putDraft(document.copy(name = "phone-calendar"), from).id)
+        val paused = s.accept(s.putDraft(document.copy(name = "phone-paused"), from).id)
+        s.setEnabled(paused.document.name, false)
+        val fresh = s.putDraft(document.copy(name = "phone-memo"), from)
+        val update = s.putDraft(document.copy(display = "Updated notes"), from, notes.targetSnapshot())
+
+        val epoch = start()
+        repeat(3) { action(traceApp) }
+        val result = service.engine(mapOf("op" to "finish", "draft" to true, "observationComplete" to true),
+            s, epoch, finish(epoch))
+        val request = runs.take(result["ticket"] as String, epoch)!!.request
+        fun target(ref: String): PhoneSkillBase? {
+            val response = document.copy(name = "phone-update").render("trial", "learned", null)
+                .replace("state: trial\ndisable-model-invocation: true\nuser-invocable: false\n", "updates: $ref\n")
+            return request.parse(response)!!.target
+        }
+        assertEquals(update.targetSnapshot(), target("S1"))
+        assertEquals(fresh.targetSnapshot(), target("S2"))
+        assertEquals(calendar.targetSnapshot(), target("S3"))
+        assertEquals("invalid", assertThrows(PhoneSkillProblem::class.java) { target("S4") }.code)
     }
 
     private fun installScript(s: PhoneSkillStore, revision: Int = 1, target: PhoneSkillBase? = null): PhoneSkillSaved {

@@ -7331,19 +7331,19 @@ abstract class L10n {
   /// No description provided for @chatRegeneratedInNewChat.
   ///
   /// In zh, this message translates to:
-  /// **'已在新对话中重新回答'**
+  /// **'正在重新回答'**
   String get chatRegeneratedInNewChat;
 
   /// No description provided for @chatOpenedInNewChatReattach.
   ///
   /// In zh, this message translates to:
-  /// **'已开新对话，附件需重新添加'**
+  /// **'发送后保留为新版本，附件需重新添加'**
   String get chatOpenedInNewChatReattach;
 
   /// No description provided for @chatOpenedInNewChat.
   ///
   /// In zh, this message translates to:
-  /// **'已在新对话中打开'**
+  /// **'正在编辑，发送后保留为新版本'**
   String get chatOpenedInNewChat;
 
   /// No description provided for @chatForkQueuedLeft.
@@ -8618,6 +8618,18 @@ abstract class L10n {
   /// **'重新回答'**
   String get chatRegenerate;
 
+  /// No description provided for @chatPreviousReplyVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一版回答'**
+  String get chatPreviousReplyVersion;
+
+  /// No description provided for @chatNextReplyVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一版回答'**
+  String get chatNextReplyVersion;
+
   /// No description provided for @chatBranchFromHere.
   ///
   /// In zh, this message translates to:
@@ -8633,7 +8645,7 @@ abstract class L10n {
   /// No description provided for @chatRegenerateHint.
   ///
   /// In zh, this message translates to:
-  /// **'在新对话中重新生成，原对话不变'**
+  /// **'保留原回答，在同一对话里切换版本'**
   String get chatRegenerateHint;
 
   /// No description provided for @chatBranchHint.
@@ -8645,7 +8657,7 @@ abstract class L10n {
   /// No description provided for @chatEditResendHint.
   ///
   /// In zh, this message translates to:
-  /// **'在新对话中改写，原对话不变（附件需重选）'**
+  /// **'在输入框修改，重发后可切换版本；附件需重新添加'**
   String get chatEditResendHint;
 
   /// No description provided for @chatSaveToPhotos.
@@ -13869,7 +13881,7 @@ abstract class L10n {
   /// No description provided for @companionScreenVisionHint.
   ///
   /// In zh, this message translates to:
-  /// **'不只读文字，也把画面发给能看图的模型。发出前先在本机做隐私检查，图片不保存。'**
+  /// **'不只读文字，也把画面连同最近几句聊天发给能看图的模型，好让她接得上话。发出前先在本机做隐私检查，图片不保存。'**
   String get companionScreenVisionHint;
 
   /// No description provided for @companionScreenVisionTextOnly.
@@ -14316,6 +14328,36 @@ abstract class L10n {
   /// **'把「{name}」从这台手机上移除？她的文件会删掉，记忆和提醒还在。'**
   String companionRosterRemoveConfirm(String name);
 
+  /// No description provided for @companionMemoryPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'她现在没法自己记下新的事'**
+  String get companionMemoryPaused;
+
+  /// No description provided for @companionMemoryPausedKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻量模式要先在手机上填好模型的 key'**
+  String get companionMemoryPausedKey;
+
+  /// No description provided for @companionMemoryPausedModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'她的会话还没选好模型'**
+  String get companionMemoryPausedModel;
+
+  /// No description provided for @companionMemoryPausedTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个模型用不了记忆工具，换一个试试'**
+  String get companionMemoryPausedTools;
+
+  /// No description provided for @companionMemoryPausedHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上主机；连上以后，下次聊天时她会接着记'**
+  String get companionMemoryPausedHost;
+
   /// No description provided for @companionFloatSetup.
   ///
   /// In zh, this message translates to:
@@ -14339,6 +14381,144 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'这一轮没说完，去小屋看看到哪了'**
   String get companionFloatFailed;
+
+  /// No description provided for @companionScreenVisionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近几次看图没成功：没成功的那次先改看文字，之后还会再试图片'**
+  String get companionScreenVisionFailed;
+
+  /// No description provided for @companionAppearanceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'小屋外观'**
+  String get companionAppearanceTitle;
+
+  /// No description provided for @companionAppearanceSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题色、明暗与房间背景'**
+  String get companionAppearanceSubtitle;
+
+  /// No description provided for @companionAppearanceTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题配色'**
+  String get companionAppearanceTheme;
+
+  /// No description provided for @companionAppearanceFollowApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随应用'**
+  String get companionAppearanceFollowApp;
+
+  /// No description provided for @companionAppearanceBrightness.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面明暗'**
+  String get companionAppearanceBrightness;
+
+  /// No description provided for @companionAppearanceBackdrop.
+  ///
+  /// In zh, this message translates to:
+  /// **'房间背景'**
+  String get companionAppearanceBackdrop;
+
+  /// No description provided for @companionBackdropTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'氛围渐变'**
+  String get companionBackdropTheme;
+
+  /// No description provided for @companionBackdropWater.
+  ///
+  /// In zh, this message translates to:
+  /// **'海底水景'**
+  String get companionBackdropWater;
+
+  /// No description provided for @companionBackdropScene.
+  ///
+  /// In zh, this message translates to:
+  /// **'精选景致'**
+  String get companionBackdropScene;
+
+  /// No description provided for @companionBackdropImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义图片'**
+  String get companionBackdropImage;
+
+  /// No description provided for @companionSceneAurora.
+  ///
+  /// In zh, this message translates to:
+  /// **'极夜微光'**
+  String get companionSceneAurora;
+
+  /// No description provided for @companionSceneSunset.
+  ///
+  /// In zh, this message translates to:
+  /// **'暖屿暮霞'**
+  String get companionSceneSunset;
+
+  /// No description provided for @companionSceneForest.
+  ///
+  /// In zh, this message translates to:
+  /// **'松间雾岚'**
+  String get companionSceneForest;
+
+  /// No description provided for @companionSceneSakura.
+  ///
+  /// In zh, this message translates to:
+  /// **'樱雪月夜'**
+  String get companionSceneSakura;
+
+  /// No description provided for @companionBackdropPickImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择图片'**
+  String get companionBackdropPickImage;
+
+  /// No description provided for @companionBackdropChangeImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换图片'**
+  String get companionBackdropChangeImage;
+
+  /// No description provided for @companionBackdropClearImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除图片'**
+  String get companionBackdropClearImage;
+
+  /// No description provided for @companionBackdropBlur.
+  ///
+  /// In zh, this message translates to:
+  /// **'背景模糊'**
+  String get companionBackdropBlur;
+
+  /// No description provided for @companionBackdropDim.
+  ///
+  /// In zh, this message translates to:
+  /// **'背景遮罩'**
+  String get companionBackdropDim;
+
+  /// No description provided for @companionBackdropImageFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这张图片暂时无法读取，换一张试试'**
+  String get companionBackdropImageFailed;
+
+  /// No description provided for @companionAppearanceReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get companionAppearanceReset;
+
+  /// No description provided for @companionSpeechPullHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'下拉看对话记录'**
+  String get companionSpeechPullHint;
 
   /// No description provided for @automaticDiagnosticsRecover.
   ///
@@ -28773,7 +28953,7 @@ abstract class L10n {
   /// No description provided for @phoneUnlockOwnAppHint.
   ///
   /// In zh, this message translates to:
-  /// **'在 DSH Go 里点按和输入'**
+  /// **'读取和打开 DSH Go 的界面'**
   String get phoneUnlockOwnAppHint;
 
   /// No description provided for @phoneUnlockBusy.
@@ -28833,7 +29013,7 @@ abstract class L10n {
   /// No description provided for @phoneUnlockConfirmOwnAppTitle.
   ///
   /// In zh, this message translates to:
-  /// **'允许 AI 操作 DSH Go 自身？'**
+  /// **'允许 AI 读取 DSH Go 自身？'**
   String get phoneUnlockConfirmOwnAppTitle;
 
   /// No description provided for @phoneUnlockCanTitle.
@@ -28917,7 +29097,7 @@ abstract class L10n {
   /// No description provided for @phoneUnlockOwnAppCan1.
   ///
   /// In zh, this message translates to:
-  /// **'在 DSH Go 里点按和输入，包括修改设置'**
+  /// **'打开 DSH Go 的页面；点按和输入仍然不允许'**
   String get phoneUnlockOwnAppCan1;
 
   /// No description provided for @phoneUnlockOwnAppCan2.
@@ -28929,7 +29109,7 @@ abstract class L10n {
   /// No description provided for @phoneUnlockOwnAppRisk1.
   ///
   /// In zh, this message translates to:
-  /// **'恶意指令可能诱导 AI 批准它自己发起的操作，或关掉确认'**
+  /// **'这些界面里的文字可能夹带误导 AI 的指令'**
   String get phoneUnlockOwnAppRisk1;
 
   /// No description provided for @phoneUnlockOwnAppRisk2.
@@ -29897,6 +30077,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'重启后生效'**
   String get pluginsAfterRestart;
+
+  /// No description provided for @pluginsPhoneSkillNotCarried.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入文件；手机技能不会随分享生效，要在这台手机上重新学'**
+  String get pluginsPhoneSkillNotCarried;
 
   /// No description provided for @pluginsSettingsChanged.
   ///
@@ -39348,6 +39534,18 @@ abstract class L10n {
   /// **'回答一时没出声时，轻响一声表示还在想'**
   String get speechCallCueHint;
 
+  /// No description provided for @speechCallBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台保持通话'**
+  String get speechCallBackground;
+
+  /// No description provided for @speechCallBackgroundHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'切到其他应用或锁屏时继续通话；关闭后或系统收回后台权限时会结束'**
+  String get speechCallBackgroundHint;
+
   /// No description provided for @speechLiveSection.
   ///
   /// In zh, this message translates to:
@@ -40671,7 +40869,7 @@ abstract class L10n {
   /// No description provided for @stateChatNoEarlierHistory.
   ///
   /// In zh, this message translates to:
-  /// **'这条消息前没有可保留的记录，直接新建对话即可'**
+  /// **'缺少这条消息之前的记录，无法继续此操作'**
   String get stateChatNoEarlierHistory;
 
   /// No description provided for @stateCommandNewDescription.

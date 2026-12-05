@@ -1,5 +1,7 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
+import io.github.ccch1mneyyy.dsh_app.phone.runtime.name
+import io.github.ccch1mneyyy.dsh_app.phone.runtime.planWarningText
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillReplaySelections
 import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillOutcomes
 import io.github.ccch1mneyyy.dsh_app.phone.trace.PhoneTrace
@@ -85,8 +87,13 @@ class PhoneTaskSessions(
         @Volatile internal var expired = false
         // Capture the first expiry's clock fact before interrupting its runner.
         @Volatile internal var expiredAt: Long? = null
+        // Ready-plan diagnostics only, published once under this monitor before expiry.
+        // They live with this admission and never change a receipt or a later call.
+        @Volatile internal var planWarnings: List<String> = emptyList()
         // Set only by the operator before dispatch. Publish the original receipt before cleanup observers run.
         internal var operatorReceipt: AtomicReference<ToolOutput>? = null
+        internal var operatorWriteRetry: OperatorWriteRetry? = null
+        internal var operatorObservationOnly = false
         internal var runner: Thread? = null // Protected by this Admission, including interrupt and detach.
     }
 
@@ -104,13 +111,18 @@ class PhoneTaskSessions(
             // Do not take a Thread out of this lock: it could return to the pool before interrupt.
             a.runner?.interrupt()
         }
-        return deadlineOutput()
+        return deadlineOutput(a)
     }
 
-    private fun deadlineOutput() = ToolOutput(
+    private fun deadlineOutput(admission: Admission? = null) = refusalOutput(
         "本次手机调用总期限已到，可能执行了也可能没有。不要自动重试同一个动作；待原操作结束后先查看屏幕。", // l10n:keep agent deadline result
-        isError = true,
+        admission,
     )
+
+    private fun refusalOutput(message: String, admission: Admission? = null): ToolOutput {
+        val warning = planWarningText(admission?.planWarnings.orEmpty())
+        return ToolOutput(if (warning.isEmpty()) message else "$message\n$warning", isError = true)
+    }
     private val mainWorker = legacyCore.worker
     private val lock = Object()
     private var epoch = 0L
@@ -381,8 +393,14 @@ class PhoneTaskSessions(
                 }
             }
             if (remainingMs(admission) <= 0) return deadlineOutput()
-            if (task.tasks.isPaused && !task.tasks.awaitResume(minOf(PhoneCore.PAUSE_WAIT_MS, remainingMs(admission)))) {
-                return if (remainingMs(admission) <= 0) deadlineOutput() else stopped()
+            if (task.tasks.isPaused) {
+                val resumed = task.tasks.awaitResumeForCall(minOf(PhoneCore.PAUSE_WAIT_MS, remainingMs(admission)))
+                synchronized(lock) {
+                    val expiredAt = admission.expiredAt
+                    if ((expiredAt ?: clock()) >= deadlineMs(admission)) return deadlineOutput()
+                    val admitted = expiredAt == null && live(admission) && !blocked(task) && !task.closing
+                    task.tasks.pauseWaitRefusal(owner, resumed, admitted)?.let { return refusalOutput(it.first) }
+                }
             }
             if (remainingMs(admission) <= 0) return deadlineOutput()
             val preparation = if (replay == null)
@@ -392,19 +410,27 @@ class PhoneTaskSessions(
                 is Either.Left -> return result.value
                 is Either.Right -> result.value
             }
+            val directRetry = if (admission.operatorWriteRetry == null &&
+                (name == PhoneToolCatalog.TAP || name == PhoneToolCatalog.TYPE || name == PhoneToolCatalog.RUN)) task.tasks.operatorRetry(owner, existingOnly = true)
+                else null
+            call.operatorWriteRetry = admission.operatorWriteRetry ?: directRetry
+            call.operatorObservationOnly = admission.operatorObservationOnly
             prepared = call
-            if (remainingMs(admission) <= 0) return deadlineOutput()
+            synchronized(admission) {
+                if (!admission.expired) admission.planWarnings = call.runtimePlan?.warnings.orEmpty()
+            }
+            if (remainingMs(admission) <= 0) return deadlineOutput(admission)
             // Replay already froze an existing ready driver before acquiring its leases.
             // The ordinary path may bootstrap; replay must never restore/connect/open here.
             if (PhoneScreen.BACKGROUND in call.screens && replay == null) {
-                prepareBackground(task, owner)?.let { return ToolOutput(it, isError = true) }
-                if (remainingMs(admission) <= 0) return deadlineOutput()
+                prepareBackground(task, owner)?.let { return refusalOutput(it, admission) }
+                if (remainingMs(admission) <= 0) return deadlineOutput(admission)
             }
             val failure = awaitResources(admission, call)
-            if (failure != null) return ToolOutput(failure, isError = true)
+            if (failure != null) return refusalOutput(failure, admission)
             val selected = synchronized(lock) {
-                if (remainingMs(admission) <= 0) return deadlineOutput()
-                if (!live(admission) || blocked(task) || !task.tasks.isCurrent(owner)) return stopped()
+                if (remainingMs(admission) <= 0) return deadlineOutput(admission)
+                if (!live(admission) || blocked(task) || !task.tasks.isCurrent(owner)) return stopped(admission)
                 val lane = if (PhoneScreen.BACKGROUND in call.screens) {
                     check(task in backgroundHolders)
                     task.backgroundWorker ?: createBackgroundWorker().also { task.backgroundWorker = it }
@@ -416,14 +442,21 @@ class PhoneTaskSessions(
             return task.core.call(call, selected, { remainingMs(admission) },
                 deadlineReached = { admission.expiredAt?.let { it >= deadlineMs(admission) } },
                 deadlineElapsedMs = deadlineMs(admission))
-                .also { admission.operatorReceipt?.set(it) }
+                .also { result ->
+                    directRetry?.let {
+                        val action = call.runtimePlan?.steps?.singleOrNull()?.action?.name
+                            ?.takeIf { step -> step == PhoneToolCatalog.TAP || step == PhoneToolCatalog.TYPE } ?: name
+                        PhoneOperatorBridge.settleWrite(it, result, action, PhoneScreen.BACKGROUND in call.screens, reportPreflight = false)
+                    }
+                    admission.operatorReceipt?.set(result)
+                }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            return stopped()
+            return stopped(admission)
         } finally {
             // Core closes dispatched calls; admission failures still own the same prepared skill.
             prepared?.closePlan(if (remainingMs(admission) <= 0) io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome.TIMEOUT
-                else io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome.STOPPED)
+                else io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanOutcome.STOPPED, warnings = admission.planWarnings)
             task.tasks.callEnded(owner)
             synchronized(lock) { task.pending--; lock.notifyAll() }
             if (running) {
@@ -466,7 +499,7 @@ class PhoneTaskSessions(
 
     private fun live(a: Admission) = a.epoch == epoch && a.task?.let { entries[Key(it.sessionId, it.runId)] === it } == true
     private fun blocked(task: Task) = task.journalFailed || task.cancelling || task.retired != null || task.cleanupFailed || task.endRequested || task.sessionId != null && (task.stopped || task.sessionId in stoppedSessions)
-    private fun stopped() = ToolOutput(PhoneTasks.STOPPED_MESSAGE + "。", isError = true)
+    private fun stopped(admission: Admission? = null) = refusalOutput(PhoneTasks.STOPPED_MESSAGE + "。", admission)
 
     private fun appBlockers(task: Task, known: Set<PhoneAppIdentity>, unknown: Boolean): List<Task> =
         appHolders.filter { holder -> holder !== task && (unknown ||

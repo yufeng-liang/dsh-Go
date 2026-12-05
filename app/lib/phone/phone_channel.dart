@@ -4,7 +4,9 @@
 // (MissingPluginException → "未就绪") or failing (PlatformException → a reason).
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
@@ -1318,9 +1320,13 @@ class PhonePreviewFrame {
 /// Typed wrapper over the private phone method, status, and preview channels.
 class PhoneChannel {
   PhoneChannel({MethodChannel? methods, EventChannel? events, EventChannel? preview})
-    : _methods = methods ?? const MethodChannel('dsh/phone'),
+    : canListenBeforeSkillListing = events != null || (!kIsWeb && Platform.isAndroid),
+      _methods = methods ?? const MethodChannel('dsh/phone'),
       _pushes = events == null ? _defaultPushes : _eventStream(events),
       _preview = preview ?? const EventChannel('dsh/phone/preview');
+
+  /// The Android host registers PhonePlugin before Dart starts. An injected event channel supplies its own source.
+  final bool canListenBeforeSkillListing;
 
   final MethodChannel _methods;
   final EventChannel _preview;
@@ -1423,8 +1429,9 @@ class PhoneChannel {
   Future<void> discardSkill(String draftId) => _skill<void>('skills.discard', (_) {}, {'draftId': draftId});
 
   Future<PhoneSkill> saveSkill(String name, {String? display, String? description, String? whenToUse,
-      PhoneSkillSections? sections}) => _skill('skills.save', PhoneSkill.fromMap, {
-    'name': name, 'display': ?display, 'description': ?description, 'whenToUse': ?whenToUse, 'sections': ?sections?.toMap(),
+      PhoneSkillSections? sections, Map<String, String>? sectionEdits}) => _skill('skills.save', PhoneSkill.fromMap, {
+    'name': name, 'display': ?display, 'description': ?description, 'whenToUse': ?whenToUse,
+    'sections': ?sections?.toMap(), 'sectionEdits': ?sectionEdits,
   });
 
   Future<PhoneSkill> setSkillEnabled(String name, bool on) =>
@@ -1434,9 +1441,9 @@ class PhoneChannel {
 
   Future<PhoneSkill> removeScript(String name) => _skill('skills.removeScript', PhoneSkill.fromMap, {'name': name});
 
-  Future<PhoneSkill> renameScriptParameter(String name, String parameter, String newName) =>
+  Future<PhoneSkill> renameScriptParameter(String name, String parameter, String newName, {SkillWireMap? expectedTarget}) =>
       _skill('skills.renameScriptParameter', PhoneSkill.fromMap, {
-        'name': name, 'parameter': parameter, 'newName': newName,
+        'name': name, 'parameter': parameter, 'newName': newName, 'expectedTarget': ?expectedTarget,
       });
 
   Future<void> deleteSkill(String name) => _skill<void>('skills.delete', (_) {}, {'name': name});

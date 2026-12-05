@@ -58,7 +58,30 @@ data class ScreenSnapshot(
     internal val imageReadPackages: Set<String> = emptySet(),
     /** The app hides its content from accessibility; text and element actions remain unavailable. */
     val hidden: Boolean = false,
+    /** In-process OCR publication facts for this exact screen, text and encoded image. */
+    internal val ocrPublication: OcrScreenPublication? = null,
 )
+
+/** Producer-owned facts, not input authority. Final filters discard them on withdrawal.
+ * A successful same-frame OCR mask does not relax the native screen's image restrictions. */
+class OcrScreenPublication internal constructor(
+    private val screenId: String,
+    private val renderedText: String,
+    private val publishedImage: ByteArray?,
+    internal val nativeText: String,
+    internal val readOnlyText: String,
+    internal val readOnlyOcrTexts: List<String>,
+    internal val requiresImageMask: Boolean,
+    private val redactedImage: ByteArray?,
+) {
+    internal fun sameText(screen: ScreenSnapshot): Boolean =
+        screen.id == screenId && screen.text == renderedText
+
+    internal fun matches(screen: ScreenSnapshot): Boolean = sameText(screen) && publishedImage === screen.image
+
+    internal fun imageRedacted(screen: ScreenSnapshot): Boolean =
+        matches(screen) && redactedImage != null && redactedImage === screen.image
+}
 
 /** What an element looks like to the safety rules, resolved from a snapshot id + element id. */
 data class TargetInfo(
@@ -85,6 +108,15 @@ data class TargetInfo(
     val inputLabel: String? = null,
     /** Same-observation OCR hit point in screenshot pixels; uses the existing coordinate path. */
     internal val coordinate: Pair<Int, Int>? = null,
+    /** Search action or field metadata observed by the native driver, never entered content. */
+    val isSearchField: Boolean = false,
+    /** Actual literal-selection fact from the dispatch capture; absent for numbered targets. */
+    internal val selectorRecordable: Boolean? = null,
+    /** Public canonical target from this same selection, separate from the requested predicate. */
+    internal val selectorResolved: io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanSelector.Literal? = null,
+    internal val selectorResolvedRecordable: Boolean? = null,
+    /** Known packages in the capture that supplied the canonical selector, including its scope. */
+    internal val selectorReadPackages: Set<String> = emptySet(),
 )
 
 sealed interface PhoneAction {
@@ -98,6 +130,10 @@ sealed interface PhoneAction {
         val text: String,
         /** Press the IME action / Enter after typing. */
         val submit: Boolean = false,
+        /** This call's live consent check; native drivers supply the current search fact. */
+        internal val requiresSearchSubmit: (() -> Boolean)? = null,
+        /** Prepared input retains this snapshot's G1 target and may not restore a lost focus. */
+        internal val requiresPreparedFocus: Boolean = false,
     ) : PhoneAction
 
     data class Scroll(override val screenId: String, val elementId: Int?, val direction: Direction) : PhoneAction
@@ -107,7 +143,9 @@ sealed interface PhoneAction {
     /** Flash only: a point on a numbered screenshot ([screenId] is the observation it came from). Unknown targets and long/swipe remain individually confirmed. */
     data class TapXY(override val screenId: String, val x: Int, val y: Int,
         val gesture: CoordinateGesture = CoordinateGesture.TAP,
-        val x2: Int? = null, val y2: Int? = null, val durationMs: Long = 400) : PhoneAction
+        val x2: Int? = null, val y2: Int? = null, val durationMs: Long = 400,
+        /** This call's ordinary native target scope, obtained before waiting for confirmation. */
+        internal val originalMainScope: VisualScope.Main? = null) : PhoneAction
 
     enum class CoordinateGesture { TAP, LONG, SWIPE }
 
@@ -132,7 +170,31 @@ data class ActionResult(
     internal val screenChanged: Boolean? = null,
     /** This request explicitly stopped a subsequent write at its absolute deadline. */
     internal val deadlineReached: Boolean = false,
-)
+    /** Native search consent expired before submit; the Core may ask once outside driver locks. */
+    internal val pendingSearchSubmit: PendingSearchSubmit? = null,
+    /** A no-input target mismatch whose diagnostic is derived from the attached fresh screen. */
+    internal val targetMatchRefused: Boolean = false,
+    /** Literal ambiguity from that same no-input capture; its screen owns the read sources. */
+    internal val targetMatchCandidates: List<io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanCandidate> = emptyList(),
+    /** An incomplete ordinal remains ambiguous even when this capture exposes no candidates. */
+    internal val targetMatchAmbiguous: Boolean = false,
+) {
+    /** Positive, native-only evidence that this driver returned before a write. */
+    internal var stoppedBeforeWrite: Boolean = false
+        private set
+
+    internal fun beforeWrite(ifNoEarlierInput: Boolean = true) = apply { stoppedBeforeWrite = ifNoEarlierInput }
+}
+
+/** One original input awaiting ordinary submit consent. Never changes target or replays applied text.
+ * The caller closes this receipt on every exit, including denied consent and a retired owner.
+ */
+interface PendingSearchSubmit : AutoCloseable {
+    val target: TargetInfo
+    val inputApplied: Boolean
+    fun perform(allowed: () -> Boolean): ActionResult
+    override fun close()
+}
 
 /** A definite refusal before collection starts; normal empty and partial results have none. */
 enum class CollectRejection { UNAVAILABLE, INVALID_TARGET, READ_REFUSED }
@@ -185,6 +247,9 @@ interface PhoneDriver {
      * text-only visual observations. A missing candidate is a no-op; not model-delivery evidence. */
     fun acceptVisualObservation(screenId: String) {}
 
+    /** Memory only: retire this exact candidate if the final publication is withdrawn later. */
+    fun rejectVisualObservation(screenId: String) {}
+
     fun collect(screenId: String, listElementId: Int, maxPages: Int, until: String?): CollectResult
 
     /** Multi-page implementations recheck this invocation's gate before each physical scroll. */
@@ -210,6 +275,11 @@ interface PhoneDriver {
      */
     fun target(screenId: String, elementId: Int): TargetInfo?
 
+    /** A fresh target refusal may already contain its capture; do not read it a second time. */
+    fun resolveTarget(screenId: String, elementId: Int): Either<ActionResult, TargetInfo> =
+        target(screenId, elementId)?.let { Either.Right(it) }
+            ?: Either.Left(ActionResult(false, "", staleSnapshot = true))
+
     /** Captures only the original committed observation's editor. */
     fun prepareFocusInput(screenId: String): Either<String, FocusInput> =
         Either.Left("当前屏幕不能核实原焦点输入连接；请 handoff，不要改用全文替换或重复输入。") // l10n:keep agent focus result
@@ -220,7 +290,9 @@ interface PhoneDriver {
     /** Pure memory, tied to this exact published observation; independent of image acceptance. */
     fun visualScope(screenId: String): VisualScope? = null
 
-    /** Only native evidence from this observation may offer a reusable ordinary coordinate tap. */
+    /** Same-observation target rules/app attribution, or proof of an ordinary tap.
+     * A coordinate target with a null package explicitly has unknown app attribution.
+     */
     fun coordinateTarget(action: PhoneAction.TapXY): VisualTarget? = null
 
     fun perform(action: PhoneAction): ActionResult
@@ -271,12 +343,12 @@ data class ConfirmRequest(
 )
 
 /**
- * The person's answer. 本轮允许 ([ALLOW_APP_FOR_TASK]) never authorizes an independent visual
- * scope and never bypasses the hard rules.
+ * The person's answer. 本轮允许 ([ALLOW_APP_FOR_TASK]) covers ordinary taps in this app during
+ * the task; it does not create an independent visual scope grant or bypass the hard rules.
  */
 enum class Decision { ALLOW_ONCE, ALLOW_APP_FOR_TASK, ALLOW_VISUAL_FOR_TASK, DENY, STOP, UNAVAILABLE, TIMEOUT }
 
-enum class HandoffResult { CONTINUE, STOP, TIMEOUT }
+enum class HandoffResult { CONTINUE, STOP, TIMEOUT, UNAVAILABLE, DISMISSED }
 
 /**
  * Why a `handoff` came: the hard rule that refused the task's last write, when there was one.

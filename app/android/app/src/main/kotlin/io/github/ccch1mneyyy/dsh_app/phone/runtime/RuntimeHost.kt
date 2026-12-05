@@ -17,13 +17,56 @@ data class RuntimeFrame(
     val treeNodeVisits: Long? = null,
     /** Metadata fields actually present in observationKeys; learning cannot compare unlike layouts. */
     internal val observationMetadataKeys: Set<String> = emptySet(),
-)
+    /** All eligible target windows were captured; required only when resolving an ordinal. */
+    val targetComplete: Boolean = complete,
+    /** Withheld OCR only prevents a disappearance claim; it is not public presence evidence. */
+    internal val unpublishedOcrTexts: Set<String> = emptySet(),
+    /** Main-display enumeration did not establish that every eligible window was visited. */
+    internal val mayOmitTargetWindows: Boolean = false,
+) {
+    /** A missed window may contain a second parent for an otherwise closed native region. */
+    internal fun mayOmitScope(selector: PlanSelector) = mayOmitTargetWindows && selector is PlanSelector.Literal &&
+        (selector.within != null || selector.bound?.within != null)
+
+    /** A visual refusal drops selectors; only the returned V lines remain public OCR evidence. */
+    internal fun withoutOcrTargets(shown: ScreenSnapshot = snapshot): RuntimeFrame {
+        val removed = formatted.elements.filter { it.coordinate != null }
+        val ocrTexts = formatted.readOnlyOcrTexts + removed.mapNotNull { it.ocrText }
+        fun retains(block: String): Boolean = shown.id == snapshot.id && shown.text.startsWith(block) &&
+            (shown.text.length == block.length || shown.text.getOrNull(block.length) == '\n')
+        val publication = snapshot.ocrPublication?.takeIf { it.sameText(snapshot) }
+        val readOnly = when {
+            publication != null && retains(publication.readOnlyText) -> publication.readOnlyOcrTexts
+            snapshot.ocrPublication == null && shown.id == snapshot.id && shown.text == snapshot.text ->
+                formatted.readOnlyOcrTexts
+            else -> emptyList()
+        }
+        val nativeBlock = if (snapshot.ocrPublication == null) snapshot.text else publication?.nativeText
+        val nativeRead = formatted.nativeRead?.takeIf { !nativeBlock.isNullOrEmpty() && retains(nativeBlock) }
+        if (removed.isEmpty() && readOnly == formatted.readOnlyOcrTexts && nativeRead === formatted.nativeRead)
+            return copy(snapshot = shown)
+        return copy(snapshot = shown,
+            unpublishedOcrTexts = unpublishedOcrTexts + (ocrTexts.toSet() - readOnly.toSet()),
+            formatted = FormattedScreen(shown.text,
+                formatted.elements.filter { it.coordinate == null }, formatted.textNodes, formatted.poorTree,
+                formatted.keys - removed.map { it.key }.toSet(), formatted.hidden, readOnly, nativeRead))
+    }
+}
 
 sealed interface ConditionCheck {
     data object Met : ConditionCheck
     data object Pending : ConditionCheck
     data class Ambiguous(val candidates: List<PlanCandidate>) : ConditionCheck
 }
+
+/** A new confirmation needs another native capture before any physical input. */
+enum class DispatchTargetAdmission { ALLOW, RECHECK, REFUSE }
+
+/** This invocation's existing confirmation only; not a new policy or a reusable grant. */
+data class DispatchTargetConfirmation(val reason: String, val packageName: String?, val sentence: String,
+                                      val targetProjection: String)
+data class DispatchTargetAuthorization(val target: io.github.ccch1mneyyy.dsh_app.phone.TargetInfo,
+                                       val confirmation: DispatchTargetConfirmation?)
 
 /** Wait durations use driver clocks; write admission retains the original elapsed deadline. */
 data class RuntimeWait(
@@ -47,6 +90,16 @@ data class RuntimeWait(
     val deadlineElapsedMs: Long? = null,
     /** Reuse an existing native target capture; never request a read, focus action or wait. */
     internal val onExistingDispatchCapture: ((RuntimeFrame?) -> Unit)? = null,
+    /** Only an explicitly literal action may select again on its final native capture. */
+    internal val dispatchSelector: PlanSelector.Literal? = null,
+    /** Apply the existing host policy to the actual native target, before input. */
+    internal val onDispatchTarget: ((io.github.ccch1mneyyy.dsh_app.phone.TargetInfo) -> DispatchTargetAdmission)? = null,
+    /** Same-call projection used only to return a newly unapproved native target before input. */
+    internal val dispatchTargetAuthorization: (() -> DispatchTargetAuthorization?)? = null,
+    /** Actual native target metadata from this dispatch, not reconstructed from rendered labels. */
+    internal val onDispatchTargetObserved: ((io.github.ccch1mneyyy.dsh_app.phone.TargetInfo) -> Unit)? = null,
+    /** The preparing tap needs native bounds of its published rows to identify the following input. */
+    internal val preparingInput: Boolean = false,
 ) {
     internal fun shouldStopForSensitive(hidden: Boolean): Boolean = stopOnSensitive && hidden
 }
@@ -73,8 +126,12 @@ data class RuntimeDispatch(
     val inputLabel: String? = null,
     val yieldedForLocalAction: Boolean = false,
     internal val localActions: List<LocalActionResult> = emptyList(),
+    /** Original repair region proved unique and equal to the bound region on this dispatch capture. */
+    internal val repairRegionAtDispatch: PlanSelector.Literal? = null,
     /** Audit decision of a refused auxiliary action; never serialized into a model selector. */
     internal val localDecision: String? = null,
+    /** A preparatory click and input cannot be projected as one target-only script step. */
+    internal val targetRecordable: Boolean = true,
 )
 
 /** Platform failures return an explicit dispatch; interruption may throw and stops the plan. */
