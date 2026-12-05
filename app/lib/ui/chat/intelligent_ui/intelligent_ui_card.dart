@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -873,12 +872,11 @@ class _IntelligentUiCardState extends ConsumerState<IntelligentUiCard> {
         ? const SizedBox(height: 96, child: Center(child: CircularProgressIndicator()))
         : SizedBox(
             height: _height.toDouble(),
-            // 只让长按进入 WebView，用于选中文字并弹出系统选择工具条；
-            // 纵向拖动不注册，仍由外层 CustomScrollView 接管。
-            child: WebViewWidget(
-              controller: _controller!,
-              gestureRecognizers: {Factory<LongPressGestureRecognizer>(LongPressGestureRecognizer.new)},
-            ),
+            // 不设置 gestureRecognizers：Flutter 的默认手势仲裁会让外层
+            // CustomScrollView 接管纵向拖动，WebView 只处理未被认领的
+            // 手势（点击、表格/代码块的横向拖动）。这样在卡片任意位置
+            // 上下滑都会滚动聊天页，而不是被 WebView 吃掉。
+            child: WebViewWidget(controller: _controller!),
           );
     final cardBody = Padding(
       padding: EdgeInsets.fromLTRB(0, 0, 0, widget.immersive ? 0 : 8),
