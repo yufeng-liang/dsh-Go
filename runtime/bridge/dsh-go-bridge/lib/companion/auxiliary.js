@@ -172,6 +172,7 @@ export function usageReceipt(record) {
     input_cache_write: count('cache_creation_input_tokens'), output_tokens: count('output_tokens'),
     stop_reason: record.stopReason, terminal: record.terminal,
     complete: record.complete, http_status: record.httpStatus,
+    ...(record.initialProviderRejection ? { initial_provider_rejection: record.initialProviderRejection } : {}),
     // These are runtime-normalized observations, never provider raw JSON.
     // Retain their own event boundaries; unknown raw components stay null.
     ...record.rawUsageAvailable ? {} : {
@@ -305,6 +306,7 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
         // not send. The phone already reserved before handing this HTTP over.
         record.dispatched = null; record.handoffAtMs = event.atMs;
       } else if (event.type === 'http') record.httpStatus = event.status;
+      else if (event.type === 'initial_provider_rejection') record.initialProviderRejection = event.kind;
       else if (event.type === 'stop') record.stopReason = event.stopReason;
       else if (event.type === 'complete') providerComplete = true;
       else if (event.type === 'usage') {
@@ -373,7 +375,12 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
       else if ((record.complete || body.kind === 'agent') && finish?.kind === 'max-tokens') record.terminal = 'max_tokens';
       else if (record.stopReason === 'refusal' || finish?.failure?.code === 'REFUSAL') record.terminal = 'refusal';
       else if (finish?.kind === 'aborted') record.terminal = 'cancelled';
-      else if (finish?.kind === 'error') { record.terminal = 'provider_error'; failureCode = errorCode(finish.failure); }
+      else if (finish?.kind === 'error') {
+        record.terminal = 'provider_error';
+        failureCode = errorCode(finish.failure);
+        if (body.kind === 'agent' && failureCode === 'EMPTY_RESPONSE' &&
+            finish.failure?.[Symbol.for('dsh-go.emptyResponseCompleted')] === true) emptyResponseCompleted = true;
+      }
       if (body.kind === 'agent' && record.complete) {
         const message = agentOutput(call.agentMessage, finish, body);
         guard();

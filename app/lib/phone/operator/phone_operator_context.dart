@@ -59,13 +59,16 @@ class PhoneOperatorScreen {
   // elsewhere in the same status must still invalidate the row.
   static final _statusWords = RegExp(
     r'\border\s+no\.(?=\s*[0-9])|(未|没|否|不|失败|取消|错误|拒|驳回|无效|过期|'
+    r"\b(?:ai|are|ca|could|did|does|do|had|has|have|is|might|must|need|ought|sha|should|was|were|wo|would)n['’]t\b|"
     r'\b(?:failed|not|no|error|unsent|unpaid|unsuccessful(?:ly)?|declined|rejected|denied|invalid|expired)\b)',
     caseSensitive: false,
   );
 
   static bool _hasNegative(String field) => _statusWords.allMatches(field).any((match) => match[1] != null);
 
-  static final _bookTitle = RegExp(r'《[^《》\n]*》');
+  // An empty title is also a complete title. It remains a boundary when nested titles collapse.
+  static const _emptyTitle = '《》';
+  static final _bookTitle = RegExp(r'《(?:[^《》\n]|《》)*》');
   static final _wordOutsideTitles = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
   // A closed 《》 title names a work (书签《不确定性》已保存): its words are not
@@ -75,9 +78,10 @@ class PhoneOperatorScreen {
     var bare = text;
     for (var previous = ''; previous != bare;) {
       previous = bare;
-      bare = bare.replaceAll(_bookTitle, '§'); // Innermost first, then the titles around them.
+      bare = bare.replaceAll(_bookTitle, _emptyTitle); // Innermost first, then the titles around them.
     }
-    final outside = bare != text && _wordOutsideTitles.hasMatch(bare) && (quote == null || bare.contains(quote));
+    final outside = bare.contains(_emptyTitle) && _wordOutsideTitles.hasMatch(bare) &&
+        (quote == null || bare.split(_emptyTitle).any((part) => part.contains(quote)));
     return _hasNegative(outside ? bare : text);
   }
 
@@ -101,7 +105,10 @@ class PhoneOperatorScreen {
   }
 
   bool _supportsQuote(String row, String? quote) {
-    final quotedFields = quote != null && quote.contains('\\') ? <(String, String)>[] : null;
+    if (quote != null && !PhoneOperatorElement.hasEvidenceText(quote)) return false;
+    final quotedFields = quote != null && (quote.contains('\\') || (_quoted && quote.contains('"')))
+        ? <(String, String)>[]
+        : null;
     final fields = PhoneOperatorElement.visibleFields(
       row,
       background: text.startsWith('屏幕 b'),
@@ -114,16 +121,25 @@ class PhoneOperatorScreen {
     final region = PhoneOperatorElement.ocrRow.firstMatch(source);
     final ocr = region ?? PhoneOperatorElement.visualLine.firstMatch(source);
     // OCR annotations describe the capture. Only the quoted app text carries a status.
-    if ((ocr == null && _negativeStatus(row, quote)) || fields.any((field) => _negativeStatus(field, quote))) {
-      return false;
+    bool supportsStatus(String? printed, String? decoded) =>
+        (ocr != null || !_negativeStatus(row, printed)) && !fields.any((field) => _negativeStatus(field, decoded));
+    // Both spellings must belong to the same native token, starting at a character boundary.
+    bool supportsSpelling(String printed, String decoded) =>
+        quotedFields!.any((field) => field.$2.contains(decoded) && _containsQuotedFragment(field.$1, printed)) &&
+        supportsStatus(printed, _quoted ? decoded : printed);
+
+    if (fields.any((field) => quote == null ? PhoneOperatorElement.hasEvidenceText(field) : field.contains(quote))) {
+      if (supportsStatus(quote, quote)) return true;
+      if (_quoted && quote != null && quotedFields != null) {
+        final token = jsonEncode(quote);
+        final printed = token.substring(1, token.length - 1);
+        if (supportsSpelling(printed, quote)) return true;
+      }
     }
-    if (fields.any((field) => field.isNotEmpty && (quote == null || field.contains(quote)))) return true;
     if (quote == null || quotedFields == null || quotedFields.isEmpty) return false;
-    // A copied spelling must fit one actual JSON label or value from a character boundary.
     try {
       final decoded = jsonDecode('"$quote"') as String;
-      return decoded.isNotEmpty &&
-          quotedFields.any((field) => field.$2.contains(decoded) && _containsQuotedFragment(field.$1, quote));
+      return PhoneOperatorElement.hasEvidenceText(decoded) && supportsSpelling(quote, decoded);
     } on FormatException {
       return false;
     }

@@ -19,13 +19,23 @@ internal class PhoneSkillService(
     fun ui(method: String, args: Map<*, *>, store: PhoneSkillStore): Map<String, Any?> = when (method) {
         "skills.list" -> store.list().toMap(learn())
         "skills.get" -> store.get(args.string("name")).toMap()
+        "skills.previewImport" -> store.previewImport(args.string("markdown")).let {
+            mapOf("name" to it.name, "display" to it.display, "description" to it.description,
+                "whenToUse" to it.whenToUse, "apps" to it.apps, "sections" to it.sections)
+        }
+        "skills.importMarkdown" -> store.importMarkdown(args.string("markdown")).toMap()
         "skills.setLearn" -> {
             val on = args["on"] as? Boolean ?: invalidSkill("on")
             setLearn(on)
             if (!on) runs.forgetOffers()
             mapOf("learn" to on)
         }
-        "skills.accept" -> store.accept(args.string("draftId"), args.sections("edited")).toMap()
+        "skills.accept" -> try {
+            store.accept(args.string("draftId"), args.sections("edited"), args.optionalString("acceptedFingerprint")).toMap()
+        } catch (error: AcceptedSkillWriteException) {
+            mapOf("error" to "io", "detail" to "Phone skill storage is unavailable.",
+                "acceptedFingerprint" to error.fingerprint)
+        }
         "skills.discard" -> { store.discard(args.string("draftId")); emptyMap() }
         "skills.save" -> store.save(args.string("name"), args.optionalString("display"),
             args.optionalString("description"), args.optionalString("whenToUse"), args.sections("sections"),
@@ -37,7 +47,16 @@ internal class PhoneSkillService(
             store.renameScriptParameter(args.string("name"), args.string("parameter"), args.string("newName"), target).toMap()
         }
         "skills.setEnabled" -> store.setEnabled(args.string("name"), args["on"] as? Boolean ?: invalidSkill("on")).toMap()
-        "skills.restore" -> store.restore(args.string("name")).toMap()
+        "skills.restore" -> {
+            val expected = if ("expectedVersion" in args) {
+                when (val at = args["expectedVersion"]) {
+                    is Int -> at.toLong()
+                    is Long -> at
+                    else -> invalidSkill("expectedVersion")
+                }.takeIf { it >= 0 } ?: invalidSkill("expectedVersion")
+            } else null
+            store.restore(args.string("name"), expected).toMap()
+        }
         "skills.delete" -> { store.delete(args.string("name")); emptyMap() }
         else -> invalidSkill("Unknown skill method.")
     }
@@ -69,17 +88,19 @@ internal class PhoneSkillService(
             "read" -> {
                 val key = runKey(args)
                 val reads = args["reads"] as? List<*> ?: invalidSkill("reads")
+                val suspended = mutableListOf<String>()
                 val docs = reads.map { value ->
                     val ref = value as? Map<*, *> ?: invalidSkill("reads")
                     val skill = store.get(ref.string("name"))
-                    if (skill.status.state == "suspended" || skill.readFingerprint != ref.string("fingerprint")) changedSkill()
+                    if (skill.readFingerprint != ref.string("fingerprint")) changedSkill()
+                    if (skill.status.state == "suspended") suspended += skill.document.name
                     skill
                 }
                 runs.readSaved(key, docs, epoch)
-                emptyMap()
+                if (suspended.isEmpty()) emptyMap() else mapOf("suspended" to suspended)
             }
             "finish" -> {
-                if (args["observationComplete"] != true) return skippedDraft("observationIncomplete")
+                if (args["observationComplete"] != true || drained?.incompleteRead == true) return skippedDraft("observationIncomplete")
                 val completed = drained ?: return skippedDraft("noRun")
                 // These actions belong to exact prepared scripts, including uncertain accounting.
                 // Keep their followed identity; clearing it would incorrectly create another draft.
@@ -104,12 +125,9 @@ internal class PhoneSkillService(
                 if (repairTerminal(completed, store, args["draft"] == true)) return skippedDraft("repair")
                 val skipped = when {
                     completed.ambiguous -> "ambiguous"
-                    completed.trace.gap != null -> "gap:${completed.trace.gap.name}"
-                    completed.outcome != "ok" -> "outcome"
                     args["draft"] != true -> "draftFlag"
                     !learn() -> "learnOff"
-                    !completed.trace.canLearn -> "canLearn"
-                    else -> null
+                    else -> completed.trace.textDraftSkip
                 }
                 if (skipped != null) return skippedDraft(skipped)
                 val listing = store.list()
@@ -127,7 +145,7 @@ internal class PhoneSkillService(
                 }
                 val request = PhoneSkillDrafter.prepare(template(), english(), completed.trace, targets.values.toList())
                     ?: return skippedDraft("prepare")
-                val script = if (completed.planCoverageComplete) {
+                val script = if (completed.outcome == "ok" && completed.trace.canLearn && completed.planCoverageComplete) {
                     val packages = (completed.trace.steps.mapNotNull { it.packageName } +
                         completed.plans.flatMap { it.result.steps.mapNotNull { step -> step.packageAfter } }).toSet()
                     (PhoneSkillScriptCompiler.compilePrepared(completed.trace, completed.plans, currentApps(packages)) as?
@@ -181,8 +199,10 @@ internal class PhoneSkillService(
         for (record in completed.plans) {
             val receipts = record.result.steps.associateBy { it.step }
             for ((index, step) in checkNotNull(record.script).steps.withIndex()) {
-                val pkg = receipts[index + 1]?.takeIf { it.pageFeaturesInPackage }?.packageAfter ?: continue
-                val group = PhoneSkillPageKnowledge.project(record.screen.name.lowercase(), step["expect"]) ?: continue
+                val receipt = receipts[index + 1] ?: continue
+                val pkg = receipt.packageAfter ?: continue
+                val group = PhoneSkillPageKnowledge.project(record.screen.name.lowercase(), step["expect"],
+                    receipt.witnessedPageLeaves) ?: continue
                 observed.getOrPut(pkg) { mutableListOf() } += group
             }
             if (!limited) for (control in record.closedControls) {

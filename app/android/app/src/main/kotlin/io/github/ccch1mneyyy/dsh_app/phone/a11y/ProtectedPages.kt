@@ -33,6 +33,13 @@ object ProtectedPages {
     internal fun ownNotificationIn(windows: List<UiWindow>, ownPackage: String, area: Box) =
         ownNotificationBounds(windows, ownPackage).any { !it.intersect(area).isEmpty }
 
+    /** An opaque front shade can end the content traversal before a fully covered app window. */
+    internal fun completeFullScreenShade(windows: List<UiWindow>, receiverId: Int, screen: Box): Boolean {
+        val front = windows.singleOrNull() ?: return false
+        return front.id == receiverId && front.kind == WindowKind.SYSTEM && front.packageName == SYSTEM_UI &&
+            !screen.isEmpty && front.bounds.intersect(screen) == screen && front.root?.subtreeReadComplete == true
+    }
+
     /** A verified native scroll can move rows only through their enclosing SystemUI list. */
     internal fun nativeNotificationListAllowsScroll(windows: List<UiWindow>, ownPackage: String, ref: Int, area: Box): Boolean {
         fun findList(node: UiNode): UiNode? {
@@ -49,6 +56,12 @@ object ProtectedPages {
             !it.intersect(area).isEmpty || !it.intersect(list.bounds).isEmpty
         }
     }
+
+    /** Target lookup only. Scroll rechecks the live node and windows before native dispatch. */
+    internal fun ownNotificationBlocksTarget(windows: List<UiWindow>, ownPackage: String, ref: Int, area: Box,
+                                             nativeListScroll: Boolean): Boolean =
+        ownNotificationAt(windows, ownPackage, area.centerX, area.centerY) &&
+            (!nativeListScroll || !nativeNotificationListAllowsScroll(windows, ownPackage, ref, area))
 
     internal fun ownNotificationAt(windows: List<UiWindow>, ownPackage: String, x: Int, y: Int,
                                    x2: Int = x, y2: Int = y): Boolean =
@@ -106,13 +119,15 @@ object ProtectedPages {
      */
     fun titleTexts(root: UiNode?, screenHeight: Int, limit: Int = 8): List<String> {
         val out = mutableListOf<String>()
-        fun walk(n: UiNode, inScroll: Boolean) {
-            if (out.size >= limit) return
+        fun walk(n: UiNode, inScroll: Boolean): Boolean {
             val text = (n.text ?: n.desc)?.takeIf { it.isNotBlank() && !n.editable }
-            if (text != null && ((n.heading && n.bounds.centerY < screenHeight * 0.3) || (!inScroll && n.bounds.centerY < screenHeight * 0.2))) out += text
-            n.children.forEach { walk(it, inScroll || n.scrollable) }
+            if (text != null && ((n.heading && n.bounds.centerY < screenHeight * 0.3) || (!inScroll && n.bounds.centerY < screenHeight * 0.2))) {
+                out += text
+                if (out.size == limit) return true
+            }
+            return n.children.any { walk(it, inScroll || n.scrollable) }
         }
-        root?.let { walk(it, false) }
+        if (limit > 0) root?.let { walk(it, false) }
         return out
     }
 }

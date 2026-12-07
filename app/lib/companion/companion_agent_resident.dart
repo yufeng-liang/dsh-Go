@@ -6,6 +6,34 @@ const companionScreenLinePrefix = 'screen:';
 /// The conversations a screen line of hers belongs to (see `screenLinePlace`).
 typedef CompanionScreenLinePlace = ({String? phone, String? host});
 
+typedef CompanionScreenHistoryScope = ({
+  CompanionMemoryOwner owner, String? characterId, String sessionId,
+  int controlRevision, int historyAfterSeq, int nextSeq,
+});
+
+bool companionScreenHistoryMatches(CompanionScreenHistoryScope? before, CompanionScreenHistoryScope? after) {
+  if (before == null || after == null) return before == after;
+  if (before.owner != after.owner || before.characterId != after.characterId ||
+      before.sessionId != after.sessionId || before.historyAfterSeq != after.historyAfterSeq) {
+    return false;
+  }
+  // An unrelated card can change memory control without changing what she said.
+  // A correction to this conversation's screen originals still invalidates the cache.
+  return before.controlRevision == after.controlRevision || !after.owner.store.hasScreenEditSince(
+    sessionId: after.sessionId, characterId: after.characterId, fromSeq: before.nextSeq,
+  );
+}
+
+typedef _ShownScreenOrigin = ({
+  CompanionScreenLinePlace place,
+  CompanionMemoryOwner? owner,
+  String? role,
+  bool light,
+  ({String id, int cutoff})? history,
+  HostRef? host,
+  DshClient? client,
+});
+
 /// A new screen line's id. It names the host session she was in (full mode;
 /// empty in light), so a full-mode log shows only its own, not those from
 /// before 重新开始.
@@ -73,7 +101,7 @@ abstract interface class CompanionAgentNotificationUi {
 
 extension CompanionAgentAmbient on CompanionAgent {
   /// The phone history that a local screen repeat belongs to.
-  ({CompanionMemoryOwner owner, String? characterId, String sessionId, int controlRevision})? get screenHistoryScope {
+  CompanionScreenHistoryScope? get screenHistoryScope {
     final visit = _visit;
     final owner = visit?.memory;
     if (visit == null || !visit.active || owner == null) return null;
@@ -83,6 +111,8 @@ extension CompanionAgentAmbient on CompanionAgent {
       characterId: visit.characterId,
       sessionId: archive['light_session_id']! as String,
       controlRevision: archive['control_revision']! as int,
+      historyAfterSeq: archive['history_after_seq']! as int,
+      nextSeq: archive['next_seq']! as int,
     );
   }
 
@@ -91,6 +121,7 @@ extension CompanionAgentAmbient on CompanionAgent {
     final visit = _visit;
     final owner = visit?.memory;
     if (visit == null || owner == null) return false;
+    owner.flushShownScreenLines();
     return companionScreenLineRepeats(
       companionScreenLineWords(text),
       companionScreenLinesLately(owner, visit.characterId, now: visit.screenClock.wallMs, limit: null),
@@ -118,21 +149,20 @@ extension CompanionAgentAmbient on CompanionAgent {
     if (visit == null || !visit.active || running || ui == null || !ui.presentationAvailable || text.isEmpty) {
       return false;
     }
-    final visitCurrent = visit.captureCurrent();
-    final role = visit.characterId;
-    final place = visit.screenLinePlace;
+    final origin = visit.screenLineOrigin;
     final id = sampleId == null || sampleId.isEmpty ? 'screen-quip:$observedAtMs' : 'screen-quip:$observedAtMs:$sampleId';
-    final shown = await ui.presentLine(id: id, text: text, emotion: emotion, speak: true);
-    if (shown) onShown?.call(text);
-    // Her voice may have taken a while: a line said as one character is never kept as another's.
-    if (shown && visitCurrent() && visit.characterId == role) {
-      try {
-        visit.rememberScreenLine(text, place: place, source: source, app: app, scene: scene, saw: saw);
-      } on Object catch (error) {
-        debugPrint('Companion screen quip $observedAtMs could not finish saving its shown line (${error.runtimeType})');
+    return visit.presentScreenLine(origin, (sourceId) async {
+      final shown = await ui.presentLine(id: id, text: text, emotion: emotion, speak: true);
+      if (shown) onShown?.call(text);
+      if (shown && visit.active) {
+        try {
+          await visit.rememberScreenLine(text, id: sourceId, origin: origin, source: source, app: app, scene: scene, saw: saw);
+        } on Object catch (error) {
+          debugPrint('Companion screen quip $observedAtMs could not finish saving its shown line (${error.runtimeType})');
+        }
       }
-    }
-    return shown;
+      return shown;
+    });
   }
 
   /// An ephemeral observation is not a user message or a memory proof source.
@@ -165,7 +195,9 @@ extension CompanionAgentAmbient on CompanionAgent {
     final role = visit.characterId;
     final originalUserTime = visit.lastUserInteractionAt;
     final owner = await visit.openMemory();
-    final revision = owner.store.archive['control_revision']! as int;
+    owner.retryScreenReceipts();
+    final archive = owner.store.archive;
+    final revision = archive['control_revision']! as int;
     bool baseCurrent() =>
         !_disposed &&
         generation == _asideGeneration &&
@@ -266,6 +298,41 @@ extension CompanionAgentAmbient on CompanionAgent {
     if (id == null) return false;
     final request = _asideRequest = CompanionAgentModelRequest(id);
     owner.retainReceipt(request.settled.future);
+    int? pendingHostSentAt;
+    void recordHostDispatch() {
+      if (pendingHostSentAt case final at?) {
+        owner.store.markRequestSent(id, observedAtMs: at);
+        pendingHostSentAt = null;
+      }
+    }
+
+    Map<String, Object?>? pendingUsage;
+    var journaled = false;
+    void preserveUsage() {
+      if (journaled) return;
+      if (pendingUsage case final usage?) {
+        journaled = owner.store.deferScreenUsage(
+          archiveId: archive['id']! as String,
+          requestId: id,
+          provider: agentRoute.provider,
+          model: agentRoute.model,
+          usage: usage,
+          observedSentAtMs: pendingHostSentAt,
+        );
+      }
+    }
+
+    void settleUsage() {
+      recordHostDispatch();
+      if (pendingUsage case final usage?) {
+        owner.store.recordUsage(id, usage);
+        owner.store.finishRequest(id, terminal: usage['terminal']! as String);
+        request.finalized = true;
+        pendingUsage = null;
+        owner.changed();
+      }
+    }
+
     var requested = false;
     var shown = false;
     try {
@@ -293,16 +360,25 @@ extension CompanionAgentAmbient on CompanionAgent {
                 recordScreenObservationCost(owner.store, id);
               },
               onSent: () {
-                // Keep a late Host dispatch on its original physical receipt.
-                owner.store.markRequestSent(id);
+                if (request.uncertain) {
+                  // The Host has already invoked the model; drain its response while SQLite is busy.
+                  pendingHostSentAt = visit.screenClock.wallMs;
+                  try {
+                    recordHostDispatch();
+                  } on SqliteException catch (error) {
+                    if (error.resultCode != SqlError.SQLITE_BUSY && error.resultCode != SqlError.SQLITE_LOCKED) rethrow;
+                  }
+                } else {
+                  // Light calls this before its HTTP send.
+                  owner.store.markRequestSent(id);
+                }
                 request.sent = true;
                 recordScreenObservationCost(owner.store, id);
               },
               onUsage: (usage) {
-                owner.store.recordUsage(id, usage);
-                owner.store.finishRequest(id, terminal: usage['terminal']! as String);
-                request.finalized = true;
-                owner.changed();
+                pendingUsage = usage;
+                owner.settleScreenReceipt(id, settleUsage);
+                preserveUsage();
                 if (!_disposed) _onUsage?.call(CompanionUsage.fromReceipt(usage));
               },
               onUsageSettled: (usage, {required partial}) {
@@ -327,27 +403,30 @@ extension CompanionAgentAmbient on CompanionAgent {
       if (!current() || message == null || message.calls.isNotEmpty || said.isEmpty) return false;
       if (lineRepeats?.call(said) ?? screenLineRepeats(said)) return false;
       if (!await isCurrentObservation() || !current()) return false;
-      final place = visit.screenLinePlace;
-      final reply = parseCompanionReply(request.text, emotions: visit.moves.emotionLabels);
-      shown = await ui.presentLine(
-        id: 'screen-aside:$id',
-        text: said,
-        emotion: reply.marks.where((mark) => mark.kind == CompanionMarkKind.emotion).lastOrNull?.name ?? 'calm',
-        speak: true,
-      );
-      if (shown) onShown?.call(said);
-      if (shown && visitCurrent() && visit.characterId == role) {
-        visit.rememberScreenLine(
-          said,
-          place: place,
-          source: ModelSelection(provider: route.provider, model: route.model),
-          app: context['app_label'] as String?,
-          // The classifier's detail describes its quip; she can change the subject in an aside.
-          saw: said == companionScreenLineWords(quip) ? companionScreenSaw(context['saw']) : null,
-          scene: context['scene'] as String?,
+      final origin = visit.screenLineOrigin;
+      return await visit.presentScreenLine(origin, (sourceId) async {
+        final reply = parseCompanionReply(request.text, emotions: visit.moves.emotionLabels);
+        shown = await ui.presentLine(
+          id: 'screen-aside:$id',
+          text: said,
+          emotion: reply.marks.where((mark) => mark.kind == CompanionMarkKind.emotion).lastOrNull?.name ?? 'calm',
+          speak: true,
         );
-      }
-      return shown;
+        if (shown) onShown?.call(said);
+        if (shown && visit.active) {
+          await visit.rememberScreenLine(
+            said,
+            id: sourceId,
+            origin: origin,
+            source: ModelSelection(provider: agentRoute.provider, model: agentRoute.model),
+            app: context['app_label'] as String?,
+            // The classifier's detail describes its quip; she can change the subject in an aside.
+            saw: said == companionScreenLineWords(quip) ? companionScreenSaw(context['saw']) : null,
+            scene: context['scene'] as String?,
+          );
+        }
+        return shown;
+      });
     } on Object catch (error) {
       if (shown) debugPrint('Companion screen aside $id could not finish saving its shown line (${error.runtimeType})');
       return shown;
@@ -361,12 +440,16 @@ extension CompanionAgentAmbient on CompanionAgent {
           }
         } finally {
           try {
-            if (request.notSentProven && !request.sent) {
-              owner.store.finishRequest(id, terminal: 'not_sent');
-            } else if (!request.finalized) {
-              owner.store.finishRequest(id, terminal: request.sent || request.uncertain ? 'cancelled' : 'not_sent');
-            }
-            recordScreenObservationCost(owner.store, id);
+            owner.settleScreenReceipt(id, () {
+              preserveUsage();
+              settleUsage();
+              if (request.notSentProven && !request.sent) {
+                owner.store.finishRequest(id, terminal: 'not_sent');
+              } else if (!request.finalized) {
+                owner.store.finishRequest(id, terminal: request.sent || request.uncertain ? 'cancelled' : 'not_sent');
+              }
+              recordScreenObservationCost(owner.store, id);
+            });
           } finally {
             request.settled.complete();
             if (identical(_asideRequest, request)) _asideRequest = null;

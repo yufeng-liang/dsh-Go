@@ -348,12 +348,12 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
         assertEquals(1L, f.count("task_id='m'"))
     }
 
-    fun testVersion22OpensTheExistingReminderWithoutChangingItsState() {
+    fun testVersion24OpensTheExistingReminderWithoutChangingItsState() {
         f.revision(1)
-        f.sql.version = 22
+        f.sql.version = 24
         val opened = checkNotNull(f.probe())
         assertEquals("queued", opened.state)
-        assertEquals(22, f.sql.version)
+        assertEquals(24, f.sql.version)
         assertEquals(0L, f.count("1=1"))
         assertEquals(0, f.effects.registered.size)
     }
@@ -361,7 +361,7 @@ class CompanionReminderLedgerTest : AndroidTestCase() {
     fun testSchemaGateStillRejectsUnmigratedAndUnknownFutureStores() {
         f.revision(1)
         try {
-            for (version in listOf(10, 23)) {
+            for (version in listOf(10, 25)) {
                 f.sql.version = version
                 try { f.probe(); fail("Unsupported version $version was opened") }
                 catch (_: IllegalStateException) { }
