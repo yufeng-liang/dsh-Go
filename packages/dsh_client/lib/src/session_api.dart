@@ -744,11 +744,86 @@ class DshClient {
   // ---------------------------------------------------------------------------
   // Models, permissions and provider keys
 
-  /// `session/modelCatalog`: providers, models, reasoning efforts, default.
+  /// Host generations name the model routes differently: DSH 0.2.3 moved the
+  /// session-scoped reads onto the `models/*` controller. Try the current name
+  /// first and fall back only when the Host (or a remote plugin) does not know
+  /// the endpoint at all, so older hosts keep working.
+  static const _modelCatalogEndpoints = ['models/catalog', 'session/modelCatalog'];
+  static const _initializeDefaultModelEndpoints = ['models/initializeDefaultModel', 'session/initializeDefaultModel'];
+  String? _modelCatalogEndpoint;
+  String? _initializeDefaultModelEndpoint;
+
+  /// `models/catalog` (0.2.3) or `session/modelCatalog`: providers, models,
+  /// reasoning efforts, default.
   Future<ModelCatalog> listModels() async {
     final read = tryBackgroundListRead(BackgroundListKind.models);
-    if (read != null) return (await read) as ModelCatalog;
-    return ModelCatalog.fromJson(await rpc.call('session/modelCatalog'));
+    if (read != null) {
+      try {
+        return (await read) as ModelCatalog;
+      } on DshHttpException catch (error) {
+        // 0.2.3 renamed the stock read too; retry it as an RPC below.
+        if (error.statusCode != 404) rethrow;
+      }
+    }
+    return ModelCatalog.fromJson(
+      await _callEndpointAliases(
+        _modelCatalogEndpoints,
+        cached: _modelCatalogEndpoint,
+        onResolved: (endpoint) => _modelCatalogEndpoint = endpoint,
+      ),
+    );
+  }
+
+  /// Saves the first available account model as the next-session default.
+  Future<void> initializeDefaultModel() async {
+    await _callEndpointAliases(
+      _initializeDefaultModelEndpoints,
+      cached: _initializeDefaultModelEndpoint,
+      onResolved: (endpoint) => _initializeDefaultModelEndpoint = endpoint,
+    );
+  }
+
+  /// Calls the first alias the Host knows. A business error on the preferred
+  /// name is returned unchanged; only "this endpoint does not exist" falls
+  /// through to the older name.
+  Future<Object?> _callEndpointAliases(
+    List<String> endpoints, {
+    String? cached,
+    void Function(String endpoint)? onResolved,
+  }) async {
+    final ordered = cached == null ? endpoints : [cached, ...endpoints.where((e) => e != cached)];
+    DshRemoteException? unknown;
+    for (final endpoint in ordered) {
+      DshRemoteException failure;
+      try {
+        final result = await rpc.callResult(endpoint, const {});
+        switch (result) {
+          case RpcOk(:final value):
+            onResolved?.call(endpoint);
+            return value;
+          case RpcError(:final error):
+            failure = error;
+        }
+      } on DshRemoteException catch (error) {
+        // 部分 carrier 会直接抛出 Host 错误而不是返回 RpcError，
+        // 同样按别名回退处理，业务错误照旧原样抛出。
+        failure = error;
+      }
+      if (!_isUnknownEndpointError(failure)) throw failure;
+      unknown = failure;
+    }
+    throw unknown!;
+  }
+
+  /// Whether [error] means the endpoint itself is absent, rather than a
+  /// business failure that the fallback must not mask.
+  static bool _isUnknownEndpointError(DshRemoteException error) {
+    final code = error.code.toLowerCase();
+    return code == 'method_not_allowed' ||
+        code == 'gateway/method-not-found' ||
+        code == 'gateway/unknown-endpoint' ||
+        code.endsWith('method-not-found') ||
+        code.endsWith('unknown-endpoint');
   }
 
   /// Switch this session's model, retaining the selection-only API.

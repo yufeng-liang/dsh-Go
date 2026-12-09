@@ -16,7 +16,7 @@
 /// account/getProfile       {client}                 -> {status:'ready', value:{id,name,contact,avatarUrl}} | {status:'failed'} | null
 /// account/getBalance       {client}                 -> {status:'ready', value:[wallet], bonusWallets:[wallet]} | {status:'failed'} | null
 /// account/hasRunningAccountTasks                    -> bool
-/// session/initializeDefaultModel                    -> void
+/// models/initializeDefaultModel (0.2.3; formerly session/…) -> void
 /// ```
 library;
 
@@ -392,7 +392,7 @@ class DshAccountApi implements AccountApi {
 
   @override
   Future<void> initializeDefaultModel() async {
-    await client.rpc.call('session/initializeDefaultModel');
+    await client.initializeDefaultModel();
   }
 }
 

@@ -40,6 +40,11 @@ class _RpcHost extends DshCarrier {
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     calls.add((endpoint, args));
+    // This fake is a 0.2.2-style Host: it only knows the legacy catalog name,
+    // so the probe must fail with an RPC error that the client can fall back.
+    if (endpoint == 'models/catalog') {
+      throw const DshRemoteException('METHOD_NOT_ALLOWED', 'legacy host has no models/catalog');
+    }
     final wait = held.remove(endpoint);
     if (wait != null) return await wait(args);
     return RpcOk(switch (endpoint) {

@@ -34,8 +34,12 @@ void main() {
       test('captured model catalog retains defaults, descriptions and effort order', () async {
         final data = captured('session/modelCatalog');
         final server = await wire.host((request, body) async {
-          expect(request.uri.path, '/mount/api/session/modelCatalog');
-          expect(body['method'], 'session/modelCatalog');
+          // The stock worker keeps the pre-0.2.3 name (newer hosts answer
+          // 404 and listModels() retries over RPC); the legacy path uses
+          // the current controller name.
+          final endpoint = background ? 'session/modelCatalog' : 'models/catalog';
+          expect(request.uri.path, '/mount/api/$endpoint');
+          expect(body['method'], endpoint);
           expect(body['payload'], {'args': <String, Object?>{}});
           await wire.answer(request, wire.envelope(body, data), compressed: true);
         });
@@ -318,13 +322,60 @@ void main() {
     expect(await client.listBundles(), isEmpty);
     await expectLater(client.pluginInventory(), throwsA(isA<DshCarrierRefusedException>()));
     expect(carrier.called, [
-      'session/modelCatalog',
+      'models/catalog',
       'settings/describe',
       'pluginManager/listBundles',
       'pluginInventory/list',
     ]);
   });
 
+  test('falls back to the legacy catalog name when models/catalog is absent', () async {
+    final seen = <String>[];
+    final server = await wire.host((request, body) async {
+      final endpoint = body['method'] as String;
+      seen.add(endpoint);
+      if (endpoint == 'models/catalog') {
+        await wire.answer(request, {
+          'type': 'server-response',
+          'rpcId': body['rpcId'],
+          'result': {
+            'ok': false,
+            'error': {'code': 'METHOD_NOT_ALLOWED', 'message': 'endpoint is not allowed'},
+          },
+        });
+        return;
+      }
+      await wire.answer(request, wire.envelope(body, captured('session/modelCatalog')));
+    });
+    final client = connect(server, background: false);
+    expect((await client.listModels()).models, isNotEmpty);
+    expect(seen, ['models/catalog', 'session/modelCatalog']);
+    // The resolved generation is cached: the next read skips the probe.
+    expect((await client.listModels()).models, isNotEmpty);
+    expect(seen, ['models/catalog', 'session/modelCatalog', 'session/modelCatalog']);
+  });
+
+  test('a business error on models/catalog is not masked by the legacy name', () async {
+    final seen = <String>[];
+    final server = await wire.host((request, body) async {
+      final endpoint = body['method'] as String;
+      seen.add(endpoint);
+      await wire.answer(request, {
+        'type': 'server-response',
+        'rpcId': body['rpcId'],
+        'result': {
+          'ok': false,
+          'error': {'code': 'models/provider-credentials-unavailable', 'message': 'no credential'},
+        },
+      });
+    });
+    final client = connect(server, background: false);
+    await expectLater(
+      client.listModels(),
+      throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'models/provider-credentials-unavailable')),
+    );
+    expect(seen, ['models/catalog']);
+  });
   test('model row overflow fails visibly and preserves subsequent reads', () async {
     var overflow = true;
     final server = await wire.host((request, body) async {

@@ -231,6 +231,9 @@ void main() {
     final load = c.read(modelCatalogProvider.future);
     expect(c.read(modelListViewProvider).value!.models.single.name, 'A Model 0');
     expect(c.read(modelListViewProvider).readOnly, isTrue);
+    // The client probes models/catalog first, so the legacy read is queued a
+    // microtask later; let the probe fail before completing the paused read.
+    await c.pump();
     other.requests['models']!.single.complete(ListHost.models('New'));
     await load;
     expect(c.read(modelListViewProvider).value!.models.single.name, 'New Model 0');
