@@ -9872,6 +9872,12 @@ abstract class L10n {
   /// **'回到小屋'**
   String get companionLogCollapse;
 
+  /// No description provided for @companionLogHalf.
+  ///
+  /// In zh, this message translates to:
+  /// **'半屏看记录'**
+  String get companionLogHalf;
+
   /// No description provided for @companionMenuHistory.
   ///
   /// In zh, this message translates to:
@@ -14531,6 +14537,102 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'下拉看对话记录'**
   String get companionSpeechPullHint;
+
+  /// No description provided for @companionBindSessionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定已有会话'**
+  String get companionBindSessionTitle;
+
+  /// No description provided for @companionBindSessionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'切回之前留在主机上的伙伴小屋对话'**
+  String get companionBindSessionHint;
+
+  /// No description provided for @companionBindSessionSheetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示这台主机上原有的伙伴小屋对话（含已归档）。'**
+  String get companionBindSessionSheetHint;
+
+  /// No description provided for @companionBindSessionDisconnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在连不上主机，连上以后再选吧。'**
+  String get companionBindSessionDisconnected;
+
+  /// No description provided for @companionBindSessionLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在查找伙伴小屋会话…'**
+  String get companionBindSessionLoading;
+
+  /// No description provided for @companionBindSessionEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台主机上没有其他可绑定的伙伴小屋会话。'**
+  String get companionBindSessionEmpty;
+
+  /// No description provided for @companionBindSessionLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时读不到主机上的会话列表，稍后再试。'**
+  String get companionBindSessionLoadFailed;
+
+  /// No description provided for @companionBindSessionCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前绑定'**
+  String get companionBindSessionCurrent;
+
+  /// No description provided for @companionBindSessionArchived.
+  ///
+  /// In zh, this message translates to:
+  /// **'已归档'**
+  String get companionBindSessionArchived;
+
+  /// No description provided for @companionBindSessionConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定这段对话？'**
+  String get companionBindSessionConfirmTitle;
+
+  /// No description provided for @companionBindSessionConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'小屋会切到「{title}」继续聊，当前对话会归档保留在主机上。若你曾让她忘过某些事，旧对话里原本说过的内容仍会留着。'**
+  String companionBindSessionConfirmBody(String title);
+
+  /// No description provided for @companionBindSessionConfirmAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定'**
+  String get companionBindSessionConfirmAction;
+
+  /// No description provided for @companionBindSessionDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经切回这段对话啦。'**
+  String get companionBindSessionDone;
+
+  /// No description provided for @companionBindSessionUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台主机的引擎版本太旧，先升级主机再绑定旧会话吧。'**
+  String get companionBindSessionUnsupported;
+
+  /// No description provided for @companionBindSessionInUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段对话正绑在另一位伙伴身上。'**
+  String get companionBindSessionInUse;
+
+  /// No description provided for @companionBindSessionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没绑上，稍后再试一次。'**
+  String get companionBindSessionFailed;
 
   /// No description provided for @automaticDiagnosticsRecover.
   ///
@@ -19404,6 +19506,174 @@ abstract class L10n {
   /// **'没能传到电脑'**
   String get fileUploadFailed;
 
+  /// No description provided for @fileSharingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Ubuntu 目录共享'**
+  String get fileSharingTitle;
+
+  /// No description provided for @fileSharingWorkspaceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开放工作区共享'**
+  String get fileSharingWorkspaceTitle;
+
+  /// No description provided for @fileSharingWorkspaceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许外部文件管理器或其他应用读写 /root/workspace（支持引擎运行期并发访问）。'**
+  String get fileSharingWorkspaceHint;
+
+  /// No description provided for @fileSharingWorkspaceActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开放：外部支持 SAF 的应用可读写 /root/workspace。'**
+  String get fileSharingWorkspaceActive;
+
+  /// No description provided for @fileSharingRootMaintenanceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Ubuntu 根目录（维护模式）'**
+  String get fileSharingRootMaintenanceTitle;
+
+  /// No description provided for @fileSharingRootMaintenanceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'高危：停机并锁定引擎启动，供外部文件管理器读写完整 rootfs 抢修系统库或配置。'**
+  String get fileSharingRootMaintenanceHint;
+
+  /// No description provided for @fileSharingRootMaintenanceActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启维护模式：引擎启动已锁定，用完请及时关闭。'**
+  String get fileSharingRootMaintenanceActive;
+
+  /// No description provided for @fileSharingOpenFilesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'在文件管理器中查看'**
+  String get fileSharingOpenFilesTitle;
+
+  /// No description provided for @fileSharingOpenFilesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅通过 Android 存储访问框架（SAF）开放，电脑 USB（MTP）不会显示此目录。'**
+  String get fileSharingOpenFilesHint;
+
+  /// No description provided for @fileSharingWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理中…'**
+  String get fileSharingWorking;
+
+  /// No description provided for @fileSharingEnableRootTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启 Ubuntu 根目录维护模式？'**
+  String get fileSharingEnableRootTitle;
+
+  /// No description provided for @fileSharingEnableRootBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后将先彻底停止 Ubuntu 与 DSH 引擎，维护期间会锁定引擎启动入口，防止外部修改系统文件时冲突。\n\n完整 rootfs（含系统库、脚本和配置目录）将通过 SAF 对你授权的外部文件管理器开放读写。抢修或替换文件完成后，请立即关闭维护模式恢复启动。'**
+  String get fileSharingEnableRootBody;
+
+  /// No description provided for @fileSharingEnableRootConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'停机并开启维护模式'**
+  String get fileSharingEnableRootConfirm;
+
+  /// No description provided for @fileSharingDisableRootTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭维护模式并恢复启动'**
+  String get fileSharingDisableRootTitle;
+
+  /// No description provided for @fileSharingBannerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Ubuntu 根目录维护模式已开启'**
+  String get fileSharingBannerTitle;
+
+  /// No description provided for @fileSharingBannerBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎启动已锁定，外部文件管理器现可读写 rootfs。修复完成后请关闭维护模式。'**
+  String get fileSharingBannerBody;
+
+  /// No description provided for @fileSharingBannerOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'挂载说明'**
+  String get fileSharingBannerOpen;
+
+  /// No description provided for @fileSharingBannerExitAndStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭并恢复启动'**
+  String get fileSharingBannerExitAndStart;
+
+  /// No description provided for @fileSharingBannerExitOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅关闭维护模式'**
+  String get fileSharingBannerExitOnly;
+
+  /// No description provided for @fileSharingMountGuideTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'如何挂载 DSH Go 目录'**
+  String get fileSharingMountGuideTitle;
+
+  /// No description provided for @fileSharingMountGuideBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前系统未提供原生文件选择器入口（常见于部分国产定制系统），请使用支持 SAF 的外部文件管理器手动挂载：\n\n1. 打开 MT 管理器或 Material Files\n2. 在侧边栏选择「添加本地存储」/「存储访问框架」\n3. 在列表中选择「DSH Go」对应的工作区或根目录完成授权\n\n提示：电脑通过 USB（MTP）连接手机时不会显示此目录；关闭上方开关后会立即断开旧书签权限。'**
+  String get fileSharingMountGuideBody;
+
+  /// No description provided for @fileSharingMountGuideEnableFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先开启「开放工作区共享」或「Ubuntu 根目录（维护模式）」，再前往外部文件管理器挂载。'**
+  String get fileSharingMountGuideEnableFirst;
+
+  /// No description provided for @fileSharingFailureAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'根目录维护模式'**
+  String get fileSharingFailureAction;
+
+  /// No description provided for @fileSharingEngineLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'根目录维护模式已开启（已锁定启动）'**
+  String get fileSharingEngineLocked;
+
+  /// No description provided for @fileSharingUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前版本不支持 Ubuntu 目录共享，请更新 App。'**
+  String get fileSharingUnavailable;
+
+  /// No description provided for @fileSharingSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存共享开关失败，请稍后重试。'**
+  String get fileSharingSaveFailed;
+
+  /// No description provided for @fileSharingErrorLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'根目录维护模式已开启，请先关闭维护模式再启动引擎。'**
+  String get fileSharingErrorLocked;
+
+  /// No description provided for @fileSharingErrorFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作未完成，请查看引擎状态和日志。'**
+  String get fileSharingErrorFailed;
+
   /// No description provided for @harmonyUnknownResults.
   ///
   /// In zh, this message translates to:
@@ -21479,6 +21749,246 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'切换 GitHub 账号'**
   String get stargazerSwitchAccount;
+
+  /// No description provided for @whaleIslandTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'鲸屿 · 3D 盒庭'**
+  String get whaleIslandTitle;
+
+  /// No description provided for @whaleIslandNumberedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {serialNo} 号鲸屿'**
+  String whaleIslandNumberedTitle(int serialNo);
+
+  /// No description provided for @whaleIslandCardLitPendingSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'暖灯已亮 · 同步领取你的全球鲸屿编号'**
+  String get whaleIslandCardLitPendingSubtitle;
+
+  /// No description provided for @whaleIslandOneTapStarCta.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键前往点 Star，领取我的专属鲸屿'**
+  String get whaleIslandOneTapStarCta;
+
+  /// No description provided for @whaleIslandVerifyNowSignedIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'已点过 Star？立即核验 @{login}'**
+  String whaleIslandVerifyNowSignedIn(String login);
+
+  /// No description provided for @whaleIslandVerifyNowConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'已点过 Star？连接 GitHub 立即领取'**
+  String get whaleIslandVerifyNowConnect;
+
+  /// No description provided for @whaleIslandReturnGuideSignedIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'点完 Star 切回应用，将自动为你核验并刻上专属编号'**
+  String get whaleIslandReturnGuideSignedIn;
+
+  /// No description provided for @whaleIslandReturnGuideSignIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'点完 Star 回来后，一步连接 GitHub 即可领取全球唯一编号'**
+  String get whaleIslandReturnGuideSignIn;
+
+  /// No description provided for @whaleIslandDaysTogether.
+  ///
+  /// In zh, this message translates to:
+  /// **'同行 {days} 天'**
+  String whaleIslandDaysTogether(int days);
+
+  /// No description provided for @whaleIslandMoodNight.
+  ///
+  /// In zh, this message translates to:
+  /// **'深夜'**
+  String get whaleIslandMoodNight;
+
+  /// No description provided for @whaleIslandMoodSunset.
+  ///
+  /// In zh, this message translates to:
+  /// **'落日'**
+  String get whaleIslandMoodSunset;
+
+  /// No description provided for @whaleIslandMoodMorning.
+  ///
+  /// In zh, this message translates to:
+  /// **'清晨'**
+  String get whaleIslandMoodMorning;
+
+  /// No description provided for @whaleIslandCamOverview.
+  ///
+  /// In zh, this message translates to:
+  /// **'全览'**
+  String get whaleIslandCamOverview;
+
+  /// No description provided for @whaleIslandCamWhale.
+  ///
+  /// In zh, this message translates to:
+  /// **'小鲸鱼'**
+  String get whaleIslandCamWhale;
+
+  /// No description provided for @whaleIslandCamPlaque.
+  ///
+  /// In zh, this message translates to:
+  /// **'浮雕铭牌'**
+  String get whaleIslandCamPlaque;
+
+  /// No description provided for @whaleIslandSyncNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步鲸屿编号'**
+  String get whaleIslandSyncNumber;
+
+  /// No description provided for @whaleIslandSyncingNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在领取全球鲸屿编号…'**
+  String get whaleIslandSyncingNumber;
+
+  /// No description provided for @whaleIslandClaimSyncError.
+  ///
+  /// In zh, this message translates to:
+  /// **'Star 已核验成功！鲸屿发号服务暂时未连上，可随时轻点「同步鲸屿编号」补领全球顺号。'**
+  String get whaleIslandClaimSyncError;
+
+  /// No description provided for @whaleIslandClaimUnauthorized.
+  ///
+  /// In zh, this message translates to:
+  /// **'GitHub 登录态已失效，请重新连接后同步鲸屿编号。'**
+  String get whaleIslandClaimUnauthorized;
+
+  /// No description provided for @whaleIslandStageLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在点亮 3D 鲸屿暖灯…'**
+  String get whaleIslandStageLoading;
+
+  /// No description provided for @whaleIslandStageUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'3D 鲸屿引擎暂时无法加载，可稍后重试。'**
+  String get whaleIslandStageUnavailable;
+
+  /// No description provided for @whaleIslandZeroScopeNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'零仓库写权限 · 仅核验公开点星状态'**
+  String get whaleIslandZeroScopeNote;
+
+  /// No description provided for @whaleIslandUnlockCelebration.
+  ///
+  /// In zh, this message translates to:
+  /// **'欢迎回家，第 {serialNo} 号鲸屿的主人'**
+  String whaleIslandUnlockCelebration(int serialNo);
+
+  /// No description provided for @whaleIslandStatsScarcity.
+  ///
+  /// In zh, this message translates to:
+  /// **'{claimed} 位观星者已入驻 · 下一顺号 NO. {nextSerial}'**
+  String whaleIslandStatsScarcity(int claimed, String nextSerial);
+
+  /// No description provided for @whaleIslandSettingsEntryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'鲸屿 · 专属 3D 小屋'**
+  String get whaleIslandSettingsEntryTitle;
+
+  /// No description provided for @whaleIslandSettingsEntryUnlit.
+  ///
+  /// In zh, this message translates to:
+  /// **'点 Star 领取专属编号'**
+  String get whaleIslandSettingsEntryUnlit;
+
+  /// No description provided for @whaleIslandEntryValueUnlit.
+  ///
+  /// In zh, this message translates to:
+  /// **'点 Star 领取'**
+  String get whaleIslandEntryValueUnlit;
+
+  /// No description provided for @whaleIslandSettingsEntryLit.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {serial} 号鲸屿 · 进入 360° 盒庭'**
+  String whaleIslandSettingsEntryLit(int serial);
+
+  /// No description provided for @whaleIslandStarPromptCardTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'点亮 Star，领走你的全球唯一 3D 小屋'**
+  String get whaleIslandStarPromptCardTitle;
+
+  /// No description provided for @whaleIslandStarPromptCardSub.
+  ///
+  /// In zh, this message translates to:
+  /// **'829,440 种绝版组合 · 专属金属浮雕编号铭牌'**
+  String get whaleIslandStarPromptCardSub;
+
+  /// No description provided for @whaleIslandStarPromptPreviewBtn.
+  ///
+  /// In zh, this message translates to:
+  /// **'先逛 3D 小屋'**
+  String get whaleIslandStarPromptPreviewBtn;
+
+  /// No description provided for @whaleIslandPosterBtn.
+  ///
+  /// In zh, this message translates to:
+  /// **'海报'**
+  String get whaleIslandPosterBtn;
+
+  /// No description provided for @whaleIslandPosterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'鲸屿藏品海报'**
+  String get whaleIslandPosterTitle;
+
+  /// No description provided for @whaleIslandPosterSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存到相册'**
+  String get whaleIslandPosterSave;
+
+  /// No description provided for @whaleIslandPosterShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享藏品卡片'**
+  String get whaleIslandPosterShare;
+
+  /// No description provided for @whaleIslandPosterSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存藏品海报到相册'**
+  String get whaleIslandPosterSaved;
+
+  /// No description provided for @whaleIslandPosterSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败，可改用系统分享'**
+  String get whaleIslandPosterSaveFailed;
+
+  /// No description provided for @whaleIslandPosterSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'829,440 种绝版基因 · 全球唯一顺号藏品'**
+  String get whaleIslandPosterSubtitle;
+
+  /// No description provided for @whaleIslandPosterUnlitHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未点星预览版 · 点亮 GitHub Star 刻上专属编号'**
+  String get whaleIslandPosterUnlitHint;
+
+  /// No description provided for @whaleIslandGithubIdTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'ID #{id}'**
+  String whaleIslandGithubIdTag(int id);
 
   /// No description provided for @iosSaveToFiles.
   ///
@@ -24683,6 +25193,66 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'弹性回弹、按压光晕、卡片展开成页面。几乎不增加耗电'**
   String get performanceFluidHint;
+
+  /// No description provided for @performanceMotionDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效细节'**
+  String get performanceMotionDetails;
+
+  /// No description provided for @performanceMotionDetailsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按需开启渐进模糊、扫光与文字出场'**
+  String get performanceMotionDetailsHint;
+
+  /// No description provided for @performanceProgressiveBlur.
+  ///
+  /// In zh, this message translates to:
+  /// **'渐进边缘模糊'**
+  String get performanceProgressiveBlur;
+
+  /// No description provided for @performanceProgressiveBlurHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'顶栏与底栏下方柔和过渡模糊'**
+  String get performanceProgressiveBlurHint;
+
+  /// No description provided for @performanceTextShimmer.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考文字扫光'**
+  String get performanceTextShimmer;
+
+  /// No description provided for @performanceTextShimmerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考与执行状态文字轻柔扫光'**
+  String get performanceTextShimmerHint;
+
+  /// No description provided for @performanceTextScramble.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字乱序出场'**
+  String get performanceTextScramble;
+
+  /// No description provided for @performanceTextScrambleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'标题与状态切换时字符轻度解码过渡'**
+  String get performanceTextScrambleHint;
+
+  /// No description provided for @performanceDynamicToolbar.
+  ///
+  /// In zh, this message translates to:
+  /// **'弹出工具栏动效'**
+  String get performanceDynamicToolbar;
+
+  /// No description provided for @performanceDynamicToolbarHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具栏展开与回落使用弹簧过渡'**
+  String get performanceDynamicToolbarHint;
 
   /// No description provided for @performanceFollowMode.
   ///
@@ -37188,6 +37758,12 @@ abstract class L10n {
   /// **'灵动,弹性,回弹,光晕,丝滑'**
   String get searchKwFluidMotion;
 
+  /// No description provided for @searchKwMotionDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效细节,渐进模糊,扫光,乱序,工具栏'**
+  String get searchKwMotionDetails;
+
   /// No description provided for @searchKwNotifyEnabled.
   ///
   /// In zh, this message translates to:
@@ -37295,6 +37871,24 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'工作区,索引,救援,对话打不开,对话不见了,恢复对话'**
   String get searchKwWorkspaceRecovery;
+
+  /// No description provided for @searchKwWorkspaceShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区共享,SAF,文件夹,MT管理器,目录共享,外部访问,workspace'**
+  String get searchKwWorkspaceShare;
+
+  /// No description provided for @searchKwRootMaintenance.
+  ///
+  /// In zh, this message translates to:
+  /// **'根目录,维护模式,rootfs,修库,libc,SAF,抢修,锁定启动'**
+  String get searchKwRootMaintenance;
+
+  /// No description provided for @searchKwOpenDocumentsUi.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件管理器,挂载,SAF,Material Files,MT管理器,查看目录'**
+  String get searchKwOpenDocumentsUi;
 
   /// No description provided for @searchKwAddProvider.
   ///
@@ -39695,6 +40289,726 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'在「{path}」里调整'**
   String shellQuickPanelHint(String path);
+
+  /// No description provided for @porchTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'门廊'**
+  String get porchTab;
+
+  /// No description provided for @porchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'门廊'**
+  String get porchTitle;
+
+  /// No description provided for @porchPulse.
+  ///
+  /// In zh, this message translates to:
+  /// **'此刻 {online} 位同频 · 今天 {today} 位来过海边'**
+  String porchPulse(int online, int today);
+
+  /// No description provided for @porchPulseHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'深潜中 · 邻居暂时找不到你家'**
+  String get porchPulseHidden;
+
+  /// No description provided for @porchCardSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'外出名片'**
+  String get porchCardSection;
+
+  /// No description provided for @porchCardHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'邻居只看得到这张名片上的内容'**
+  String get porchCardHint;
+
+  /// No description provided for @porchCardPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没送到邮局，联网后会自动补上'**
+  String get porchCardPending;
+
+  /// No description provided for @porchCardDraftBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'草稿'**
+  String get porchCardDraftBadge;
+
+  /// No description provided for @porchCardDrafting.
+  ///
+  /// In zh, this message translates to:
+  /// **'她在挑今天穿什么…'**
+  String get porchCardDrafting;
+
+  /// No description provided for @porchCardRedraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'换一版'**
+  String get porchCardRedraft;
+
+  /// No description provided for @porchCardWear.
+  ///
+  /// In zh, this message translates to:
+  /// **'就穿这件出门'**
+  String get porchCardWear;
+
+  /// No description provided for @porchCardStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'替她草拟一张'**
+  String get porchCardStart;
+
+  /// No description provided for @porchCardStartBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'按她的名字和设定写，不碰记忆和聊天。你看过、点了确认才会出门。'**
+  String get porchCardStartBody;
+
+  /// No description provided for @porchCardOwnerLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'{owner}家的伙伴'**
+  String porchCardOwnerLine(String owner);
+
+  /// No description provided for @porchCardShowCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'结契码'**
+  String get porchCardShowCode;
+
+  /// No description provided for @porchCardTapToEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'点哪里改哪里'**
+  String get porchCardTapToEdit;
+
+  /// No description provided for @porchStampVisitor.
+  ///
+  /// In zh, this message translates to:
+  /// **'VISITOR'**
+  String get porchStampVisitor;
+
+  /// No description provided for @porchStampSerial.
+  ///
+  /// In zh, this message translates to:
+  /// **'NO. {serial}'**
+  String porchStampSerial(String serial);
+
+  /// No description provided for @porchEditName.
+  ///
+  /// In zh, this message translates to:
+  /// **'她的名字'**
+  String get porchEditName;
+
+  /// No description provided for @porchEditOwner.
+  ///
+  /// In zh, this message translates to:
+  /// **'你的称呼'**
+  String get porchEditOwner;
+
+  /// No description provided for @porchEditPersona.
+  ///
+  /// In zh, this message translates to:
+  /// **'一句话介绍'**
+  String get porchEditPersona;
+
+  /// No description provided for @porchEditTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'兴趣标签'**
+  String get porchEditTags;
+
+  /// No description provided for @porchEditTagsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用空格隔开，最多 3 个'**
+  String get porchEditTagsHint;
+
+  /// No description provided for @porchEditGreeting.
+  ///
+  /// In zh, this message translates to:
+  /// **'进门的招呼'**
+  String get porchEditGreeting;
+
+  /// No description provided for @porchEditDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'好了'**
+  String get porchEditDone;
+
+  /// No description provided for @porchInbox.
+  ///
+  /// In zh, this message translates to:
+  /// **'信箱'**
+  String get porchInbox;
+
+  /// No description provided for @porchInboxEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有来信。有了邻居以后，她们的伙伴会来串门，留下一张明信片。'**
+  String get porchInboxEmpty;
+
+  /// No description provided for @porchInboxAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部 {count} 张'**
+  String porchInboxAll(int count);
+
+  /// No description provided for @porchJournal.
+  ///
+  /// In zh, this message translates to:
+  /// **'手账本'**
+  String get porchJournal;
+
+  /// No description provided for @porchJournalEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'收进手账本的明信片会放在这里。'**
+  String get porchJournalEmpty;
+
+  /// No description provided for @porchPostcardCame.
+  ///
+  /// In zh, this message translates to:
+  /// **'{fish} 来串门了'**
+  String porchPostcardCame(String fish);
+
+  /// No description provided for @porchPostcardWent.
+  ///
+  /// In zh, this message translates to:
+  /// **'{fish} 去了{owner}家'**
+  String porchPostcardWent(String fish, String owner);
+
+  /// No description provided for @porchPostcardVisitedHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'{guest} 拜访了{host}的小屋'**
+  String porchPostcardVisitedHome(String guest, String host);
+
+  /// No description provided for @porchPostcardVisitedYou.
+  ///
+  /// In zh, this message translates to:
+  /// **'{guest} 来你家串门了'**
+  String porchPostcardVisitedYou(String guest);
+
+  /// No description provided for @porchPostcardTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'寄给'**
+  String get porchPostcardTo;
+
+  /// No description provided for @porchPostcardFrom.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自'**
+  String get porchPostcardFrom;
+
+  /// No description provided for @porchPostcardGifts.
+  ///
+  /// In zh, this message translates to:
+  /// **'互换伴手礼'**
+  String get porchPostcardGifts;
+
+  /// No description provided for @porchPostcardTranscript.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻看它俩的对话 · {count} 句'**
+  String porchPostcardTranscript(int count);
+
+  /// No description provided for @porchPostcardTranscriptHide.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起对话'**
+  String get porchPostcardTranscriptHide;
+
+  /// No description provided for @porchPostcardIsland.
+  ///
+  /// In zh, this message translates to:
+  /// **'逛逛 TA 的鲸屿'**
+  String get porchPostcardIsland;
+
+  /// No description provided for @porchPostcardKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'收进手账本'**
+  String get porchPostcardKeep;
+
+  /// No description provided for @porchPostcardKept.
+  ///
+  /// In zh, this message translates to:
+  /// **'已在手账本里'**
+  String get porchPostcardKept;
+
+  /// No description provided for @porchPostcardReturn.
+  ///
+  /// In zh, this message translates to:
+  /// **'派她回访'**
+  String get porchPostcardReturn;
+
+  /// No description provided for @porchPostmarkTown.
+  ///
+  /// In zh, this message translates to:
+  /// **'鲸屿邮局'**
+  String get porchPostmarkTown;
+
+  /// No description provided for @porchNeighbors.
+  ///
+  /// In zh, this message translates to:
+  /// **'邻居'**
+  String get porchNeighbors;
+
+  /// No description provided for @porchNeighborsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有邻居。把结契码发给朋友，扫一下就是邻居了。'**
+  String get porchNeighborsEmpty;
+
+  /// No description provided for @porchPair.
+  ///
+  /// In zh, this message translates to:
+  /// **'结契新邻居'**
+  String get porchPair;
+
+  /// No description provided for @porchVisit.
+  ///
+  /// In zh, this message translates to:
+  /// **'串门'**
+  String get porchVisit;
+
+  /// No description provided for @porchVisitingNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'她在这儿'**
+  String get porchVisitingNow;
+
+  /// No description provided for @porchNeighborOwner.
+  ///
+  /// In zh, this message translates to:
+  /// **'{owner}家'**
+  String porchNeighborOwner(String owner);
+
+  /// No description provided for @porchNeighborSince.
+  ///
+  /// In zh, this message translates to:
+  /// **'{date} 结契'**
+  String porchNeighborSince(String date);
+
+  /// No description provided for @porchNeighborLastVisit.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次去串门：{date}'**
+  String porchNeighborLastVisit(String date);
+
+  /// No description provided for @porchNeighborRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除结契'**
+  String get porchNeighborRemove;
+
+  /// No description provided for @porchNeighborRemoveBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'和 {fish} 解除结契？手账本里的明信片会留着。'**
+  String porchNeighborRemoveBody(String fish);
+
+  /// No description provided for @porchNeighborBlock.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除，并不再往来'**
+  String get porchNeighborBlock;
+
+  /// No description provided for @porchVisitTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收拾行囊'**
+  String get porchVisitTitle;
+
+  /// No description provided for @porchVisitTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'去{owner}家找 {fish}'**
+  String porchVisitTo(String owner, String fish);
+
+  /// No description provided for @porchVisitGiftLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'带一份小伴手礼'**
+  String get porchVisitGiftLabel;
+
+  /// No description provided for @porchGiftTea.
+  ///
+  /// In zh, this message translates to:
+  /// **'热茶'**
+  String get porchGiftTea;
+
+  /// No description provided for @porchGiftPebble.
+  ///
+  /// In zh, this message translates to:
+  /// **'雨天石子'**
+  String get porchGiftPebble;
+
+  /// No description provided for @porchGiftBookmark.
+  ///
+  /// In zh, this message translates to:
+  /// **'书签'**
+  String get porchGiftBookmark;
+
+  /// No description provided for @porchGiftShell.
+  ///
+  /// In zh, this message translates to:
+  /// **'发光贝壳'**
+  String get porchGiftShell;
+
+  /// No description provided for @porchGiftNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'空手逛逛'**
+  String get porchGiftNone;
+
+  /// No description provided for @porchVisitNoteLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺便带句话'**
+  String get porchVisitNoteLabel;
+
+  /// No description provided for @porchVisitNoteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'可以不填，让她自己发挥'**
+  String get porchVisitNoteHint;
+
+  /// No description provided for @porchVisitGo.
+  ///
+  /// In zh, this message translates to:
+  /// **'出发去串门'**
+  String get porchVisitGo;
+
+  /// No description provided for @porchVisitCost.
+  ///
+  /// In zh, this message translates to:
+  /// **'她出门用你的模型额度；邻居来你家串门，不耗你的电和额度。'**
+  String get porchVisitCost;
+
+  /// No description provided for @porchAwayStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'去{owner}家串门了'**
+  String porchAwayStatus(String owner);
+
+  /// No description provided for @porchHomecomingOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'看看明信片'**
+  String get porchHomecomingOpen;
+
+  /// No description provided for @porchPairTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'结契'**
+  String get porchPairTitle;
+
+  /// No description provided for @porchPairMine.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的结契码'**
+  String get porchPairMine;
+
+  /// No description provided for @porchPairScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫一扫'**
+  String get porchPairScan;
+
+  /// No description provided for @porchPairExpiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟内有效 · 用一次就失效'**
+  String porchPairExpiry(int minutes);
+
+  /// No description provided for @porchPairCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制口令'**
+  String get porchPairCopy;
+
+  /// No description provided for @porchPairCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制，发给朋友就好'**
+  String get porchPairCopied;
+
+  /// No description provided for @porchPairPasteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'或者粘贴朋友发来的口令'**
+  String get porchPairPasteHint;
+
+  /// No description provided for @porchPairPasteGo.
+  ///
+  /// In zh, this message translates to:
+  /// **'结契'**
+  String get porchPairPasteGo;
+
+  /// No description provided for @porchPairDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'和 {fish} 成了邻居'**
+  String porchPairDone(String fish);
+
+  /// No description provided for @porchPairNeedsCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'先让她穿好外出名片，邻居才认得她。'**
+  String get porchPairNeedsCard;
+
+  /// No description provided for @porchPairIncoming.
+  ///
+  /// In zh, this message translates to:
+  /// **'收到一个结契码'**
+  String get porchPairIncoming;
+
+  /// No description provided for @porchPairIncomingBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'结契以后，你们的伙伴就能互相串门、寄明信片。'**
+  String get porchPairIncomingBody;
+
+  /// No description provided for @porchPairNeedsCardFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'先去伙伴小屋的门廊替她做一张外出名片，再回来点开这条结契链接。'**
+  String get porchPairNeedsCardFirst;
+
+  /// No description provided for @porchSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'节奏与隐私'**
+  String get porchSettings;
+
+  /// No description provided for @porchPace.
+  ///
+  /// In zh, this message translates to:
+  /// **'串门节奏'**
+  String get porchPace;
+
+  /// No description provided for @porchPaceAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'她多久主动出门一次'**
+  String get porchPaceAuto;
+
+  /// No description provided for @porchPaceManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'只在我派她去时'**
+  String get porchPaceManual;
+
+  /// No description provided for @porchPaceDaily.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天'**
+  String get porchPaceDaily;
+
+  /// No description provided for @porchPaceEvery3.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 3 天'**
+  String get porchPaceEvery3;
+
+  /// No description provided for @porchPaceWeekly.
+  ///
+  /// In zh, this message translates to:
+  /// **'每周'**
+  String get porchPaceWeekly;
+
+  /// No description provided for @porchPaceCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get porchPaceCustom;
+
+  /// No description provided for @porchPaceEveryDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days, plural, other{每 {days} 天}}'**
+  String porchPaceEveryDays(int days);
+
+  /// No description provided for @porchPaceCap.
+  ///
+  /// In zh, this message translates to:
+  /// **'同一位邻居，每天最多去'**
+  String get porchPaceCap;
+
+  /// No description provided for @porchPaceCapNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限'**
+  String get porchPaceCapNone;
+
+  /// No description provided for @porchPaceCapTimes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count, plural, other{{count} 次}}'**
+  String porchPaceCapTimes(int count);
+
+  /// No description provided for @porchPaceNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'自己出门时，她会挑最久没见的邻居，随手带一份伴手礼。'**
+  String get porchPaceNote;
+
+  /// No description provided for @porchSharePulse.
+  ///
+  /// In zh, this message translates to:
+  /// **'参与同频统计'**
+  String get porchSharePulse;
+
+  /// No description provided for @porchSharePulseHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只发匿名心跳，每天换号，不记 IP'**
+  String get porchSharePulseHint;
+
+  /// No description provided for @porchHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'深潜隐身'**
+  String get porchHidden;
+
+  /// No description provided for @porchHiddenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤下名片、停掉心跳，手账本照旧留着'**
+  String get porchHiddenHint;
+
+  /// No description provided for @porchFailOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上海面，稍后再试'**
+  String get porchFailOffline;
+
+  /// No description provided for @porchFailInviteInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'这不是结契码'**
+  String get porchFailInviteInvalid;
+
+  /// No description provided for @porchFailInviteExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个结契码过期了，请朋友再发一个'**
+  String get porchFailInviteExpired;
+
+  /// No description provided for @porchFailInviteUsed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个结契码已经用过了'**
+  String get porchFailInviteUsed;
+
+  /// No description provided for @porchFailAlreadyNeighbors.
+  ///
+  /// In zh, this message translates to:
+  /// **'你们已经是邻居了'**
+  String get porchFailAlreadyNeighbors;
+
+  /// No description provided for @porchFailOwnInvite.
+  ///
+  /// In zh, this message translates to:
+  /// **'这是你自己的结契码'**
+  String get porchFailOwnInvite;
+
+  /// No description provided for @porchFailPrivateText.
+  ///
+  /// In zh, this message translates to:
+  /// **'名片里好像有私密信息，改一改再出门'**
+  String get porchFailPrivateText;
+
+  /// No description provided for @porchFailDailyCap.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天已经去过这位邻居家了'**
+  String get porchFailDailyCap;
+
+  /// No description provided for @porchFailOuting.
+  ///
+  /// In zh, this message translates to:
+  /// **'她还没回来'**
+  String get porchFailOuting;
+
+  /// No description provided for @porchFailNeighborGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方正在深潜，暂时找不到他家'**
+  String get porchFailNeighborGone;
+
+  /// No description provided for @porchFailNoModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'先在设置里配好模型，她才能出门'**
+  String get porchFailNoModel;
+
+  /// No description provided for @porchFailRateLimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'太频繁了，歇一会儿再来'**
+  String get porchFailRateLimited;
+
+  /// No description provided for @porchFailVisit.
+  ///
+  /// In zh, this message translates to:
+  /// **'她半路折回来了，晚点再出门试试'**
+  String get porchFailVisit;
+
+  /// No description provided for @porchPairWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经递给 {fish} 了'**
+  String porchPairWaiting(String fish);
+
+  /// No description provided for @porchPairWaitingBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方打开 DSH Go 就会回应，结成了会出现在邻居里'**
+  String get porchPairWaitingBody;
+
+  /// No description provided for @porchPairRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'没结成'**
+  String get porchPairRefused;
+
+  /// No description provided for @porchPairRefusedInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方没认出这个结契码，请朋友再发一个'**
+  String get porchPairRefusedInvalid;
+
+  /// No description provided for @porchPairScanAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'再扫一个'**
+  String get porchPairScanAgain;
+
+  /// No description provided for @porchPairGotIt.
+  ///
+  /// In zh, this message translates to:
+  /// **'知道了'**
+  String get porchPairGotIt;
+
+  /// No description provided for @porchPendingWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等对方回应'**
+  String get porchPendingWaiting;
+
+  /// No description provided for @porchPendingWithdraw.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤回'**
+  String get porchPendingWithdraw;
 
   /// No description provided for @speechReadAloud.
   ///

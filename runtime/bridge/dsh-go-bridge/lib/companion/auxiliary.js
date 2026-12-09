@@ -378,6 +378,12 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
       else if (finish?.kind === 'error') {
         record.terminal = 'provider_error';
         failureCode = errorCode(finish.failure);
+        const rejection = finish.failure?.[Symbol.for('dsh-go.initialAnthropicRejection')];
+        if (rejection === 'rate_limit_error' || rejection === 'overloaded_error') {
+          // The Messages parser verified HTTP 200 and the order of the provider's SSE frames.
+          record.httpStatus = 200;
+          record.initialProviderRejection = rejection;
+        }
         if (body.kind === 'agent' && failureCode === 'EMPTY_RESPONSE' &&
             finish.failure?.[Symbol.for('dsh-go.emptyResponseCompleted')] === true) emptyResponseCompleted = true;
       }
@@ -393,11 +399,17 @@ export function createCompanionAuxiliaryRoutes({ ctx, send, readJson, instanceId
       // but only while this same owner/model still accepts the attempt.
       const agentEmpty = body.kind === 'agent' && errorCode(error) === 'EMPTY_RESPONSE' &&
         error?.[Symbol.for('dsh-go.emptyResponseCompleted')] === true;
-      if (agentEmpty || body.kind !== 'agent' && providerComplete && ['EMPTY_RESPONSE', 'REFUSAL'].includes(errorCode(error))) {
+      const completeProposal = body.kind !== 'agent' && providerComplete && ['EMPTY_RESPONSE', 'REFUSAL'].includes(errorCode(error));
+      const reported = !record.rawUsageAvailable && error?.[Symbol.for('dsh-go.reportedResponseUsage')];
+      if (agentEmpty || completeProposal || reported) {
         try {
           guard();
           if (agentEmpty) emptyResponseCompleted = true;
-          else record.complete = true;
+          if (completeProposal) record.complete = true;
+          if (reported) {
+            record.normalizedUsage.push(reported);
+            emit({ type: 'runtime-usage', semantics: 'runtime-normalized', usage: reported });
+          }
         } catch (stale) { error = stale; }
       }
       // An adapter may wrap cancellation in its own error. Preserve a model change observed by this Host.

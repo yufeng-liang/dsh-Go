@@ -12,6 +12,31 @@ MvuJson _objectSchema(MvuJson properties, {bool extensible = true}) => <String, 
 };
 
 void main() {
+  test('messages without extracted commands still accept parsed feedback after expansion', () async {
+    for (final blocksOnly in [false, true]) {
+      final phases = <MvuPhaseKind>[];
+      final result = await updateMvu(
+        'original',
+        {
+          'stat_data': {'counter': 0},
+        },
+        blocksOnly: blocksOnly,
+        expand: (_) async => blocksOnly ? "_.add('counter', 100);" : '普通文本 🌊',
+        onPhase: (phase) async {
+          phases.add(phase.kind);
+          if (phase.kind == MvuPhaseKind.parsed) {
+            expect(phase.originalMessage, 'original');
+            expect(phase.commands, isEmpty);
+            phase.commands.add(MvuCommand(type: 'add', fullMatch: 'feedback', args: ['counter', '1']));
+          }
+        },
+      );
+      expect(phases, [MvuPhaseKind.started, MvuPhaseKind.parsed, MvuPhaseKind.ended]);
+      expect(result.issues, isEmpty);
+      expect(_state(result)['counter'], 1);
+    }
+  });
+
   test('schema sampling skips the first control entries and detaches retained metadata', () async {
     const marker = r'$__META_EXTENSIBLE__$';
     final meta = <String, Object?>{
@@ -121,6 +146,31 @@ _.add('counter', 1);
     expect(truncated.issues.single.code, 'unclosed_update');
   });
 
+  test('legacy commands retain absolute offsets across quoted calls and multiline reasons', () async {
+    const first = '''_.set('note',"_.add('n',99);");''';
+    const reason = "保留 _.add('n',80);";
+    const invalid = "_.add('n',2)";
+    const last = "_.add('n',3);";
+    const message = '🧭 <update>$first \n  //$reason\n$invalid $last</update>';
+    late List<MvuCommand> parsed;
+    final result = await updateMvu(
+      message,
+      {
+        'stat_data': {'n': 0, 'note': ''},
+      },
+      blocksOnly: true,
+      onPhase: (phase) async {
+        if (phase.kind == MvuPhaseKind.parsed) parsed = phase.commands;
+      },
+    );
+    expect(_state(result), {'n': 3, 'note': "_.add('n',99);"});
+    expect(parsed.map((c) => (c.offset, c.fullMatch, c.reason)), [
+      (message.indexOf(first), '$first \n  //$reason', reason),
+      (message.indexOf(last), last, ''),
+    ]);
+    expect(result.issues.map((i) => (i.offset, i.source)), [(message.indexOf(invalid), invalid)]);
+  });
+
   test('automatic updates accept whole commands in closed ranges of the expanded text', () async {
     const expanded = """🧭 _.add('n', 100);
 <update>_.add('n', 1);<VariableUpdate>_.add('n', 2);</VariableUpdate></update><update></update>
@@ -220,6 +270,211 @@ _.add('missing', 1);
     expect(_state(result), {'hp': 99, 'label': 'https://example.invalid/a/*literal*/'});
     expect(result.issues.single.code, 'command_path_missing');
     expect(result.issues.single.offset, message.indexOf("_.add('missing'"));
+  });
+
+  test('JSON Patch inserts and removes exact object member names', () async {
+    final previous = <String, Object?>{
+      'stat_data': {
+        'scores': {'7': 11, '007': 2, '': 9, 'bracket]': 1},
+        'shelf': [0, 2],
+      },
+      'schema': _objectSchema({
+        'scores': _objectSchema({
+          '7': {'type': 'number', 'required': true},
+          '007': {'type': 'number', 'required': false},
+          '': {'type': 'number', 'required': false},
+          'bracket]': {'type': 'number', 'required': false},
+        }, extensible: false),
+        'shelf': {'type': 'array', 'extensible': true},
+      }),
+    };
+    Future<MvuResult> patch(MvuJson data, List<MvuJson> ops) =>
+        updateMvu('<JSONPatch>${jsonEncode(ops)}</JSONPatch>', data, blocksOnly: true);
+
+    final inserted = await patch(previous, [
+      {'op': 'add', 'path': '/scores/007', 'value': 33},
+      {'op': 'add', 'path': '/scores/bracket]', 'value': 4},
+      {'op': 'add', 'path': '/shelf/1', 'value': 1},
+    ]);
+    expect(inserted.issues, isEmpty);
+    expect(_state(inserted), {
+      'scores': {'7': 11, '007': 33, '': 9, 'bracket]': 4},
+      'shelf': [0, 1, 2],
+    });
+    final removed = await patch(inserted.data, [
+      {'op': 'remove', 'path': '/scores/007'},
+      {'op': 'remove', 'path': '/scores/'},
+    ]);
+    expect(removed.issues, isEmpty);
+    expect(_state(removed)['scores'], {'7': 11, 'bracket]': 4});
+  });
+
+  test('a legacy reason named json_patch keeps its command syntax after parsed feedback', () async {
+    const message = '''<update>
+_.remove(scores['']); //json_patch
+<JSONPatch>[{"op":"add","path":"/scores/007","value":2}]</JSONPatch>
+</update>''';
+    for (final roundTrip in [false, true]) {
+      final result = await updateMvu(
+        message,
+        {
+          'stat_data': {
+            'scores': {'': 9, '007': 1},
+          },
+          'schema': _objectSchema({'scores': _objectSchema({})}),
+        },
+        blocksOnly: true,
+        onPhase: roundTrip
+            ? (phase) async {
+                if (phase.kind == MvuPhaseKind.parsed) {
+                  phase.commands = [
+                    for (final c in phase.commands)
+                      MvuCommand(type: c.type, fullMatch: c.fullMatch, args: c.args, reason: c.reason),
+                  ];
+                }
+              }
+            : null,
+      );
+      expect(_state(result)['scores'], {'': 9, '007': 2});
+      expect(result.issues.map((issue) => issue.code), ['command_target']);
+    }
+  });
+
+  test('a json_patch comment preserves quoted paths and literal dotted keys', () async {
+    const message = '''<update>
+_.add('hp', 1); //json_patch
+_.add(a.b, 2); //json_patch
+<JSONPatch>[{"op":"delta","path":"/a/b","value":4}]</JSONPatch>
+</update>''';
+    for (final feedback in [false, true]) {
+      final result = await updateMvu(
+        message,
+        {
+          'stat_data': {
+            'hp': 3,
+            'a.b': 10,
+            'a': {'b': 20},
+          },
+        },
+        blocksOnly: true,
+        onPhase: feedback ? (phase) async {} : null,
+      );
+      expect(result.issues, isEmpty);
+      expect(_state(result), {
+        'hp': 4,
+        'a.b': 12,
+        'a': {'b': 24},
+      });
+      expect((result.data['display_data'] as MvuJson)['a.b'], '10->12 (json_patch)');
+      final delta = result.data['delta_data'] as MvuJson;
+      expect(delta['a.b'], '10->12 (json_patch)');
+      expect((delta['a'] as MvuJson)['b'], '20->24 (json_patch)');
+    }
+  });
+
+  test('removing a literal dotted property leaves the namesake array intact', () async {
+    final removed = await updateMvu("_.remove('a.0'); //json_patch", {
+      'stat_data': {
+        'a.0': 99,
+        'a': [10, 20],
+      },
+    });
+    expect(removed.issues, isEmpty);
+    expect(_state(removed), {
+      'a': [10, 20],
+    });
+  });
+
+  test('literal collections and required fields use their own schema', () async {
+    final protected = await updateMvu("_.remove('a.0'); //json_patch\n_.insert('a.b', 'new', 1); //json_patch", {
+      'stat_data': {
+        'a.0': 99,
+        'a.b': <String, Object?>{},
+        'a': {'0': 10, 'b': <String, Object?>{}},
+      },
+      'schema': _objectSchema({
+        'a.0': {'type': 'number', 'required': true},
+        'a.b': _objectSchema({}, extensible: false),
+        'a': _objectSchema({'b': _objectSchema({})}),
+      }),
+    });
+    expect(protected.issues.map((e) => e.code), ['command_schema', 'command_schema']);
+    expect(_state(protected)['a.0'], 99);
+    expect(_state(protected)['a.b'], isEmpty);
+  });
+
+  test('changing a parsed legacy command makes the replacement use patch paths', () async {
+    for (final inPlace in [false, true]) {
+      final result = await updateMvu(
+        "_.add('hp', 1); //json_patch",
+        {
+          'stat_data': {
+            'a.b': 3,
+            'a': {'b': 20},
+          },
+        },
+        onPhase: (phase) async {
+          if (phase.kind != MvuPhaseKind.parsed) return;
+          final command = phase.commands.single;
+          if (inPlace) {
+            command.args[0] = 'a.b';
+          } else {
+            phase.commands = [
+              MvuCommand(type: command.type, fullMatch: command.fullMatch, args: ['a.b', 1], reason: command.reason),
+            ];
+          }
+        },
+      );
+      expect(result.issues, isEmpty);
+      expect(_state(result), {
+        'a.b': 3,
+        'a': {'b': 21},
+      });
+    }
+  });
+
+  test('changing only the command type also identifies a new listener command', () async {
+    final result = await updateMvu(
+      '_.add(a.b, 1); //json_patch',
+      {
+        'stat_data': {
+          'a.b': 3,
+          'a': {'b': 20},
+        },
+      },
+      onPhase: (phase) async {
+        if (phase.kind == MvuPhaseKind.parsed) phase.commands.single.type = 'set';
+      },
+    );
+    expect(result.issues, isEmpty);
+    expect(_state(result), {
+      'a.b': 3,
+      'a': {'b': 1},
+    });
+  });
+
+  test('feedback labels without a legacy call and its reason retain patch paths', () async {
+    final result = await updateMvu(
+      'plain',
+      {
+        'stat_data': {
+          'a.b': 3,
+          'a': {'b': 20},
+        },
+      },
+      onPhase: (phase) async {
+        if (phase.kind != MvuPhaseKind.parsed) return;
+        phase.commands = [
+          for (final label in ['_.not-a-call //json_patch', '_.add(listener label)', "_.add('hp', 1); //json_patch"])
+            MvuCommand(type: 'add', fullMatch: label, args: ['a.b', 1], reason: 'json_patch'),
+        ];
+      },
+    );
+    expect(result.issues, isEmpty);
+    expect(_state(result), {
+      'a.b': 3,
+      'a': {'b': 23},
+    });
   });
 
   test('numeric object keys retain the required schema of their children', () async {

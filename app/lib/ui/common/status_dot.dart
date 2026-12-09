@@ -31,13 +31,16 @@ enum StatusTone {
 /// 颜色**不是唯一信号**:旁边总要配文字("运行中"/"已停止"),
 /// 色弱用户和读屏都靠文字。
 class StatusDot extends StatelessWidget {
-  const StatusDot({super.key, required this.tone, this.size = 8, this.nativeAnimation = false});
+  const StatusDot({super.key, required this.tone, this.size = 8, this.nativeAnimation = false, this.animateColor = false});
 
   final StatusTone tone;
   final double size;
 
   /// Let the chat header breathe without scheduling Flutter frames on Android.
   final bool nativeAnimation;
+
+  /// Smoothly glides the dot colour on tone changes (used by [AnimatedStatusDot]).
+  final bool animateColor;
 
   static Color colorFor(BuildContext context, StatusTone tone) {
     final colors = DshColors.of(context);
@@ -52,7 +55,7 @@ class StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget fallback(BuildContext context) => _FlutterStatusDot(tone: tone, size: size);
+    Widget fallback(BuildContext context) => _FlutterStatusDot(tone: tone, size: size, animateColor: animateColor);
     if (!nativeAnimation || tone != StatusTone.busy || AppMotion.reduced(context)) return fallback(context);
     return NativeAnimationSurface(
       size: Size.square(size),
@@ -63,23 +66,18 @@ class StatusDot extends StatelessWidget {
 }
 
 class _FlutterStatusDot extends StatefulWidget {
-  const _FlutterStatusDot({required this.tone, required this.size});
+  const _FlutterStatusDot({required this.tone, required this.size, this.animateColor = false});
   final StatusTone tone;
   final double size;
+  final bool animateColor;
 
   @override
   State<_FlutterStatusDot> createState() => _StatusDotState();
 }
 
 class _StatusDotState extends State<_FlutterStatusDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
-
-  late final Animation<double> _opacity = _pulse.drive(
-    Tween(begin: 1.0, end: 0.35).chain(CurveTween(curve: AppMotion.std)),
-  );
+  AnimationController? _pulse;
+  Animation<double>? _opacity;
 
   @override
   void didChangeDependencies() {
@@ -95,9 +93,14 @@ class _StatusDotState extends State<_FlutterStatusDot> with SingleTickerProvider
 
   void _sync() {
     if (widget.tone == StatusTone.busy && !AppMotion.reduced(context)) {
-      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
-    } else {
-      _pulse
+      final pulse = _pulse ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1200),
+      );
+      _opacity ??= pulse.drive(Tween(begin: 1.0, end: 0.35).chain(CurveTween(curve: AppMotion.std)));
+      if (!pulse.isAnimating) pulse.repeat(reverse: true);
+    } else if (_pulse case final pulse?) {
+      pulse
         ..stop()
         ..value = 0;
     }
@@ -105,19 +108,28 @@ class _StatusDotState extends State<_FlutterStatusDot> with SingleTickerProvider
 
   @override
   void dispose() {
-    _pulse.dispose();
+    _pulse?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _opacity,
-      child: Container(
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(color: StatusDot.colorFor(context, widget.tone), shape: BoxShape.circle),
-      ),
+    final color = StatusDot.colorFor(context, widget.tone);
+    Widget dotFor(Color? c) {
+      final circle = DecoratedBox(
+        decoration: ShapeDecoration(color: c, shape: const CircleBorder()),
+        child: SizedBox.square(dimension: widget.size),
+      );
+      final opacity = _opacity;
+      return opacity == null ? circle : FadeTransition(opacity: opacity, child: circle);
+    }
+
+    if (!widget.animateColor) return dotFor(color);
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: color),
+      duration: AppMotion.of(context, AppMotion.standard),
+      curve: AppMotion.std,
+      builder: (context, c, _) => dotFor(c),
     );
   }
 }

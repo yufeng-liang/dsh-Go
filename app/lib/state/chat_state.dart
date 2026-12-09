@@ -478,6 +478,10 @@ class ChatController extends Notifier<ChatState> {
 
   final String sessionId;
   final ChatTranscript _transcript = ChatTranscript();
+  Map<String, ApprovalRequest>? _approvalsMap;
+  List<ApprovalRequest> _approvalsList = const [];
+  Map<String, UserQuestionRequest>? _questionsMap;
+  List<UserQuestionRequest> _questionsList = const [];
   int? _usageTurn;
   String? _usageAttempt;
   void Function(UsageOutcome, {UsageOperation? actual})? _usageTurnEnd;
@@ -1334,8 +1338,8 @@ class ChatController extends Notifier<ChatState> {
       resyncing: state.resyncing,
       stopping: running && state.stopping,
       title: _transcript.title,
-      approvals: _transcript.pendingApprovals.values.toList(),
-      questions: _transcript.pendingQuestions.values.toList(),
+      approvals: _pendingApprovalsList(),
+      questions: _pendingQuestionsList(),
       hasMoreHistory: _transcript.hasMoreHistory,
       loading: false,
       loadingOlder: state.loadingOlder,
@@ -1356,6 +1360,20 @@ class ChatController extends Notifier<ChatState> {
       intelligentUis: _intelligentUis,
       intelligentUiRevision: _intelligentUiRevision,
     );
+  }
+
+  List<ApprovalRequest> _pendingApprovalsList() {
+    final map = _transcript.pendingApprovals;
+    if (identical(map, _approvalsMap)) return _approvalsList;
+    _approvalsMap = map;
+    return _approvalsList = map.isEmpty ? const [] : List<ApprovalRequest>.unmodifiable(map.values);
+  }
+
+  List<UserQuestionRequest> _pendingQuestionsList() {
+    final map = _transcript.pendingQuestions;
+    if (identical(map, _questionsMap)) return _questionsList;
+    _questionsMap = map;
+    return _questionsList = map.isEmpty ? const [] : List<UserQuestionRequest>.unmodifiable(map.values);
   }
 
   /// Our pending prompts with their inbox slot, plus prompts waiting in the
