@@ -176,7 +176,7 @@ export function validators(request: Request): Headers | undefined {
   return headers;
 }
 
-function matchesIfRange(value: string, etag: string | null, modified: string | null, immutable: boolean): boolean {
+export function matchesIfRange(value: string, etag: string | null, modified: string | null, immutable: boolean): boolean {
   const text = value.trim();
   if (text.startsWith('"')) return text === etag;
   // A date is a strong validator only under the caller's immutable-file contract.
@@ -205,7 +205,7 @@ export async function serveObject(request: Request, env: Env, ctx: Ctx, options:
     }
     if (hit) {
       const res = new Response(hit.body, hit);
-      res.headers.set('Cache-Control', cacheControl);
+      res.headers.set('Cache-Control', hit.status === 416 ? 'no-store' : cacheControl);
       res.headers.set('X-Cache', 'HIT');
       return res;
     }

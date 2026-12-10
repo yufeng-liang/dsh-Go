@@ -32,11 +32,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Prepare runtime from official 1.7.0 APK
+      - name: Prepare runtime from official 1.8.1 APK
         run: |
           set -euo pipefail
           apk=/tmp/dsh-go-official.apk
-          curl -fL --retry 3 --retry-delay 2             -o "$apk"             "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v1.7.0/dsh-go-1.7.0-arm64.apk"
+          curl -fL --retry 3 --retry-delay 2             -o "$apk"             "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v1.8.1/dsh-go-1.8.1-arm64.apk"
           out=runtime/out/arm64-v8a
           mkdir -p "$out/assets/runtime" "$out/jniLibs/arm64-v8a"
           unzip -j "$apk"             'assets/runtime/manifest.json'             'assets/runtime/rootfs-arm64-v8a.tar.xz'             -d "$out/assets/runtime"

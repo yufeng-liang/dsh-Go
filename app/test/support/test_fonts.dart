@@ -17,9 +17,9 @@ const sansFamily = 'Roboto';
 
 bool _loaded = false;
 
-/// Loads the app icons (DshIcons), Material Icons, JetBrains Mono and Noto Sans
-/// CJK. Strict: a missing font fails the run rather than quietly drawing the
-/// test engine's boxes.
+/// Loads the app icons (DshIcons), Material Icons, JetBrains Mono, the Whale
+/// Island card's serif and italic, and Noto Sans CJK. Strict: a missing font
+/// fails the run rather than quietly drawing the test engine's boxes.
 Future<void> loadTestFonts() async {
   if (_loaded) return;
   _loaded = true;
@@ -44,6 +44,10 @@ Future<void> loadTestFonts() async {
   for (final style in ['Regular', 'Medium', 'Bold', 'Italic']) {
     await face('assets/fonts/JetBrainsMono-$style.ttf', const ['JetBrainsMono']);
   }
+  for (final weight in ['Regular', 'SemiBold']) {
+    await face('assets/fonts/WhaleIslandSerif-$weight.ttf', const ['WhaleIslandSerif']);
+  }
+  await face('assets/fonts/WhaleIslandItalic.ttf', const ['WhaleIslandItalic']);
   final configuredFontDir = Platform.environment['DSH_TEST_FONT_DIR'];
   final fontDir = configuredFontDir ?? (Platform.isWindows ? 'C:/Windows/Fonts' : '/usr/share/fonts/noto-cjk');
   String pick(String preferred, List<String> fallbacks) {
@@ -69,9 +73,8 @@ Future<void> loadTestFonts() async {
   ]);
   // `AppType.mono` falls back through `monospace` and `Noto Sans Mono CJK SC`, which the
   // test engine would answer with its box font for part of CJK: regular and bold for those.
-  const mono = ['monospace', 'Noto Sans Mono CJK SC'];
-  final sans = [sansFamily, cjkFamily];
-  final aliases = [...sans, ...mono];
+  const sans = [sansFamily, cjkFamily];
+  const aliases = [...sans, 'monospace', 'Noto Sans Mono CJK SC'];
   await face(light, sans);
   await face(regular, aliases);
   await face(bold, aliases);
