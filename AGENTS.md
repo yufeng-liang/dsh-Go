@@ -9,7 +9,7 @@ dsh-Go：Flutter UI + Dart 客户端 + 补丁 DSH 引擎；Android(PRoot/Kotlin)
 2. **定 Non-goals**：最小改动；不重构无关代码、不手改生成物、不加无触发条件防御。
 3. **联动验真**：跑垂线验证；改目录、通道、协议或生成链同步 `docs/architecture.md`，跑 `python3 tooling/check_docs_hygiene.py`。
 
-## 高频验证（CI 看 `.github/workflows/ci.yml` `CI OK`，不代真机）
+## 高频验证（本 fork 不跑上游 `ci.yml`，下表命令手动执行；不代真机）
 
 | 改动面 | 命令 |
 |---|---|

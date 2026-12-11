@@ -6,7 +6,7 @@
 
 ## 1. 开始前填写这张表
 
-请先准备**完整仓库源码**，且包含审核台（`services/share-worker/src/workshop-admin-page.ts`）。只拿一个 Worker 子目录不够：构建会读取 `site/`、App 的分享查看器输入、宠物规则与 Unicode 数据。电脑需要 Node.js **24.22.1**（与 `.github/workflows/ci.yml` 的 `NODE_VERSION` 一致）、npm、Python 3、Bash、curl、jq、OpenSSL 和 GNU `mktemp`；部署脚本用到的工具见 `services/share-worker/scripts/cloudflare.sh` 与 `services/share-worker/scripts/provision.sh`。缺少工具时先按项目环境说明装齐；不要用临时下载的其他版本掩盖安装错误。
+请先准备**完整仓库源码**，且包含审核台（`services/share-worker/src/workshop-admin-page.ts`）。只拿一个 Worker 子目录不够：构建会读取 `site/`、App 的分享查看器输入、宠物规则与 Unicode 数据。电脑需要 Node.js **24.22.1**（与 `.github/workflows/build-intelligent-ui.yml` 的 `NODE_VERSION` 一致）、npm、Python 3、Bash、curl、jq、OpenSSL 和 GNU `mktemp`；部署脚本用到的工具见 `services/share-worker/scripts/cloudflare.sh` 与 `services/share-worker/scripts/provision.sh`。缺少工具时先按项目环境说明装齐；不要用临时下载的其他版本掩盖安装错误。
 
 | 要填写的值 | 从哪里拿 | 如何使用 |
 |---|---|---|
@@ -101,7 +101,7 @@ API token 至少需能调用脚本实际涉及的 Workers、R2、KV、zone 查�
 python3 app/tool/make_replay_viewer.py
 ```
 
-预期：正常退出，并生成 `site/build/share/`。失败时先按提示找缺失输入，不手工补一个空 `c.html`。CI 也是这样做的（`.github/workflows/ci.yml`）。
+预期：正常退出，并生成 `site/build/share/`。失败时先按提示找缺失输入，不手工补一个空 `c.html`。构建脚本 `services/share-worker/scripts/build-site.mjs` 也是这样做的。
 
 **C02 — 进入 Worker 目录。**
 
