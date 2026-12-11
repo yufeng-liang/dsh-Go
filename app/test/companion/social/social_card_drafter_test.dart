@@ -46,7 +46,7 @@ void main() {
     final systems = <String>[];
     var locale = 'zh_CN';
     final drafter = ModelSocialCardDrafter(
-      _replies(List.filled(3, jsonEncode(_reply)), inputs, systems: systems),
+      _replies(List.filled(3, jsonEncode({..._reply, 'fishName': 'Model rename'})), inputs, systems: systems),
       () => locale,
     );
     final first = await drafter.draft(base: _base, persona: '', variant: 0);
@@ -64,10 +64,30 @@ void main() {
     expect(first.ownerAlias, 'Fern');
     expect(next.ownerAlias, 'River');
     expect(first.fishName, _base.fishName);
+    expect(next.fishName, _base.fishName);
     expect(first.githubLogin, _base.githubLogin);
     expect(first.fishId, _base.fishId);
     expect(first.island, same(_base.island));
   });
+
+  for (final (locale, name) in [('zh_CN', '她'), ('en', 'her')]) {
+    test('uses the localized default name for an unnamed card in $locale', () async {
+      final inputs = <String>[];
+      final draft =
+          await ModelSocialCardDrafter(
+            _replies([
+              jsonEncode({..._reply, 'fishName': 'Model rename'}),
+            ], inputs),
+            () => locale,
+          ).draft(
+            base: _base.copyWith(fishName: ''),
+            persona: '',
+            variant: 0,
+          );
+      expect(inputs, hasLength(1));
+      expect((jsonDecode(inputs.single)['fishName'], draft.fishName), (name, name));
+    });
+  }
 
   test('blank optional tags do not discard a complete card or pull in later tags', () async {
     for (final (tags, expected) in const [
@@ -84,6 +104,24 @@ void main() {
       expect(draft.tags, expected);
       expect(draft.publicPersona, _reply['publicPersona']);
       expect(draft.greetingLine, _reply['greetingLine']);
+      expect(inputs, hasLength(1));
+    }
+  });
+
+  test('draft interests keep their first occurrence after cleaning and clipping', () async {
+    for (final (tags, expected) in const [
+      ([' tea ', 'tea', 'rain', 'unused'], ['tea', 'rain']),
+      (['coffee roasting', 'coffee roasters', 'rain', 'unused'], ['coffee roast', 'rain']),
+      (['paper\nboats', 'paper boats', 'rain'], ['paper boats', 'rain']),
+      (['caf\u00e9', 'cafe\u0301', 'caf\u00e9'], ['caf\u00e9', 'cafe\u0301']),
+    ]) {
+      final inputs = <String>[];
+      final response = jsonEncode({..._reply, 'tags': tags});
+      final draft = await ModelSocialCardDrafter(
+        _replies([response], inputs),
+        () => 'en',
+      ).draft(base: _base, persona: '', variant: 0);
+      expect(draft.tags, expected);
       expect(inputs, hasLength(1));
     }
   });

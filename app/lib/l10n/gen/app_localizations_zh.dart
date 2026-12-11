@@ -11026,6 +11026,12 @@ class L10nZh extends L10n {
   String get hubSessionLoadEarlier => '加载更早的轮次';
 
   @override
+  String get hubSessionShowInChat => '在对话中查看';
+
+  @override
+  String get hubSessionShowSteps => '查看步骤';
+
+  @override
   String get hubSessionError => '出错';
 
   @override
@@ -21332,6 +21338,29 @@ class L10nZh extends L10n {
   String get shellGetStarted => '开始';
 
   @override
+  String get shellOfficialChannelsTitle => '认准官方下载渠道';
+
+  @override
+  String get shellOfficialChannelsMessage => '近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。';
+
+  @override
+  String get shellOfficialDownloadSection => '唯一官方下载渠道';
+
+  @override
+  String get shellOfficialGithubRepo => 'GitHub 仓库';
+
+  @override
+  String get shellOfficialWebsite => '官方网站';
+
+  @override
+  String shellOfficialAuthorSection(String author) {
+    return '作者本人主页 · $author';
+  }
+
+  @override
+  String get shellOfficialChannelsContinue => '我已了解，继续';
+
+  @override
   String get shellUsagePrivacyNotice => '使用与隐私说明';
 
   @override
@@ -22428,7 +22457,7 @@ class L10nZh extends L10n {
   String get porchVisitGo => '出发去串门';
 
   @override
-  String get porchVisitCost => '她出门用你的模型额度；邻居来你家串门，不耗你的电和额度。';
+  String get porchVisitCost => '她出门串门、在家接待客人，都用你的模型额度。';
 
   @override
   String porchAwayStatus(String owner) {
@@ -22449,8 +22478,33 @@ class L10nZh extends L10n {
 
   @override
   String porchPairExpiry(int minutes) {
-    return '$minutes 分钟内有效 · 用一次就失效';
+    return '$minutes 分钟内有效 · 可以发给好几位朋友';
   }
+
+  @override
+  String porchPairArrived(String names) {
+    return '刚结成邻居：$names';
+  }
+
+  @override
+  String get porchNeighborSearch => '找邻居：名字、称呼或标签';
+
+  @override
+  String porchNeighborSearchEmpty(String query) {
+    return '没有对得上「$query」的邻居';
+  }
+
+  @override
+  String get porchNeighborPin => '置顶';
+
+  @override
+  String get porchNeighborUnpin => '取消置顶';
+
+  @override
+  String get porchNeighborPinned => '已置顶';
+
+  @override
+  String get porchNeighborUnpinned => '已取消置顶';
 
   @override
   String get porchPairCopy => '复制口令';
@@ -22602,6 +22656,45 @@ class L10nZh extends L10n {
 
   @override
   String get porchPendingWithdraw => '撤回';
+
+  @override
+  String get porchVisitNow => '正在串门';
+
+  @override
+  String porchVisitWaiting(String name) {
+    return '等$name回话…';
+  }
+
+  @override
+  String porchVisitThinking(String name) {
+    return '$name在想下一句…';
+  }
+
+  @override
+  String porchVisitJournal(String name) {
+    return '$name在写这趟的手账…';
+  }
+
+  @override
+  String get porchVisitStalled => '串门时有一句话没说出来';
+
+  @override
+  String get porchReceiveGuests => '她自己接待客人';
+
+  @override
+  String get porchReceiveGuestsHint => '邻居来串门时，她亲口回话';
+
+  @override
+  String get porchHostCap => '每天最多亲自接待';
+
+  @override
+  String get porchHostCapNote => '超出的客人照样能来，这趟由对方的伙伴在她自己那边走完，不用你的额度。';
+
+  @override
+  String get porchShareMemories => '串门时可以聊起你们的事';
+
+  @override
+  String get porchShareMemoriesHint => '挑一件最近的小事聊，隐去私人信息';
 
   @override
   String get speechReadAloud => '朗读';

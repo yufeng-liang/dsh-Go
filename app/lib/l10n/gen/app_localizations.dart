@@ -20472,6 +20472,18 @@ abstract class L10n {
   /// **'加载更早的轮次'**
   String get hubSessionLoadEarlier;
 
+  /// No description provided for @hubSessionShowInChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中查看'**
+  String get hubSessionShowInChat;
+
+  /// No description provided for @hubSessionShowSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看步骤'**
+  String get hubSessionShowSteps;
+
   /// No description provided for @hubSessionError.
   ///
   /// In zh, this message translates to:
@@ -39270,6 +39282,48 @@ abstract class L10n {
   /// **'开始'**
   String get shellGetStarted;
 
+  /// No description provided for @shellOfficialChannelsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'认准官方下载渠道'**
+  String get shellOfficialChannelsTitle;
+
+  /// No description provided for @shellOfficialChannelsMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。'**
+  String get shellOfficialChannelsMessage;
+
+  /// No description provided for @shellOfficialDownloadSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'唯一官方下载渠道'**
+  String get shellOfficialDownloadSection;
+
+  /// No description provided for @shellOfficialGithubRepo.
+  ///
+  /// In zh, this message translates to:
+  /// **'GitHub 仓库'**
+  String get shellOfficialGithubRepo;
+
+  /// No description provided for @shellOfficialWebsite.
+  ///
+  /// In zh, this message translates to:
+  /// **'官方网站'**
+  String get shellOfficialWebsite;
+
+  /// No description provided for @shellOfficialAuthorSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'作者本人主页 · {author}'**
+  String shellOfficialAuthorSection(String author);
+
+  /// No description provided for @shellOfficialChannelsContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'我已了解，继续'**
+  String get shellOfficialChannelsContinue;
+
   /// No description provided for @shellUsagePrivacyNotice.
   ///
   /// In zh, this message translates to:
@@ -41217,7 +41271,7 @@ abstract class L10n {
   /// No description provided for @porchVisitCost.
   ///
   /// In zh, this message translates to:
-  /// **'她出门用你的模型额度；邻居来你家串门，不耗你的电和额度。'**
+  /// **'她出门串门、在家接待客人，都用你的模型额度。'**
   String get porchVisitCost;
 
   /// No description provided for @porchAwayStatus.
@@ -41253,8 +41307,50 @@ abstract class L10n {
   /// No description provided for @porchPairExpiry.
   ///
   /// In zh, this message translates to:
-  /// **'{minutes} 分钟内有效 · 用一次就失效'**
+  /// **'{minutes} 分钟内有效 · 可以发给好几位朋友'**
   String porchPairExpiry(int minutes);
+
+  /// No description provided for @porchPairArrived.
+  ///
+  /// In zh, this message translates to:
+  /// **'刚结成邻居：{names}'**
+  String porchPairArrived(String names);
+
+  /// No description provided for @porchNeighborSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'找邻居：名字、称呼或标签'**
+  String get porchNeighborSearch;
+
+  /// No description provided for @porchNeighborSearchEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有对得上「{query}」的邻居'**
+  String porchNeighborSearchEmpty(String query);
+
+  /// No description provided for @porchNeighborPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'置顶'**
+  String get porchNeighborPin;
+
+  /// No description provided for @porchNeighborUnpin.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消置顶'**
+  String get porchNeighborUnpin;
+
+  /// No description provided for @porchNeighborPinned.
+  ///
+  /// In zh, this message translates to:
+  /// **'已置顶'**
+  String get porchNeighborPinned;
+
+  /// No description provided for @porchNeighborUnpinned.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消置顶'**
+  String get porchNeighborUnpinned;
 
   /// No description provided for @porchPairCopy.
   ///
@@ -41537,6 +41633,72 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'撤回'**
   String get porchPendingWithdraw;
+
+  /// No description provided for @porchVisitNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在串门'**
+  String get porchVisitNow;
+
+  /// No description provided for @porchVisitWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等{name}回话…'**
+  String porchVisitWaiting(String name);
+
+  /// No description provided for @porchVisitThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}在想下一句…'**
+  String porchVisitThinking(String name);
+
+  /// No description provided for @porchVisitJournal.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}在写这趟的手账…'**
+  String porchVisitJournal(String name);
+
+  /// No description provided for @porchVisitStalled.
+  ///
+  /// In zh, this message translates to:
+  /// **'串门时有一句话没说出来'**
+  String get porchVisitStalled;
+
+  /// No description provided for @porchReceiveGuests.
+  ///
+  /// In zh, this message translates to:
+  /// **'她自己接待客人'**
+  String get porchReceiveGuests;
+
+  /// No description provided for @porchReceiveGuestsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'邻居来串门时，她亲口回话'**
+  String get porchReceiveGuestsHint;
+
+  /// No description provided for @porchHostCap.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天最多亲自接待'**
+  String get porchHostCap;
+
+  /// No description provided for @porchHostCapNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'超出的客人照样能来，这趟由对方的伙伴在她自己那边走完，不用你的额度。'**
+  String get porchHostCapNote;
+
+  /// No description provided for @porchShareMemories.
+  ///
+  /// In zh, this message translates to:
+  /// **'串门时可以聊起你们的事'**
+  String get porchShareMemories;
+
+  /// No description provided for @porchShareMemoriesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'挑一件最近的小事聊，隐去私人信息'**
+  String get porchShareMemoriesHint;
 
   /// No description provided for @speechReadAloud.
   ///
