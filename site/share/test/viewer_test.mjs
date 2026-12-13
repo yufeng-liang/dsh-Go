@@ -72,7 +72,7 @@ await test('completed turns keep trailing commands visible in order', async () =
       createElement: (tag) => node(tag), createElementNS: (_, tag) => node(tag),
       createTextNode: (text) => node('#text', text), addEventListener() {}, removeEventListener() {},
     },
-    window: { addEventListener() {}, scrollTo() {} },
+    window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} },
     setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {},
   };
   // Use the actual public mount and its rows; the nodes do not model layout or animation.
@@ -93,10 +93,15 @@ await test('completed turns keep trailing commands visible in order', async () =
     const rows = list.children.map((n) => n.textContent);
     control.seek(beforeTime);
     const rewind = commands();
+    const seek = walk(host).find((n) => n.className === 'dv-seek');
+    seek.value = seek.max;
+    seek.listeners.input();
+    const atEnd = { time: control.time, rows: list.children.map((n) => n.textContent) };
     control.showAll();
     const again = commands();
+    const duration = control.duration;
     control.destroy();
-    return { before, full, rows, rewind, again };
+    return { before, full, rows, rewind, again, atEnd, duration };
   }
   const examples = [false, true].map((work) => viewer.readConversation(conversation({ entries: [
     { type: 'turn', t: 0, d: 1000, end: 'completed' },
@@ -121,6 +126,9 @@ await test('completed turns keep trailing commands visible in order', async () =
     assert.deepEqual(result.rewind, []);
     assert.deepEqual(result.again, result.full);
   }
+  for (const result of results) {
+    assert.deepEqual(result.atEnd, { time: result.duration, rows: result.rows });
+  }
 });
 
 await test('replay prefixes retain code-point units for thinking and plain text', () => {
@@ -131,7 +139,7 @@ await test('replay prefixes retain code-point units for thinking and plain text'
       createElement: (tag) => node(tag), createElementNS: (_, tag) => node(tag),
       createTextNode: (text) => node('#text', text), addEventListener() {}, removeEventListener() {},
     },
-    window: { addEventListener() {}, scrollTo() {} }, clearTimeout() {},
+    window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} }, clearTimeout() {},
   };
   // Public read/mount/seek with explicit code-point units, not grapheme clusters.
   // Nodes record rendered text; they do not model browser layout or frame timing.
@@ -205,6 +213,7 @@ function viewerNode(tag, text = '') {
     setAttribute(key, value) { this.attrs[key] = String(value); },
     addEventListener(type, listener) { this.listeners[type] = listener; },
     click() { this.listeners.click({ target: this }); },
+    focus(options) { viewerNode.activeElement = this; viewerNode.focusOptions = options; },
     get childNodes() { return this.children; },
     get firstChild() { return this.children[0] || null; },
     get nextSibling() { return this.parentNode?.children[this.parentNode.children.indexOf(this) + 1] || null; },
@@ -230,7 +239,7 @@ await test('initial autoplay respects full-text and pause choices', () => {
         createTextNode: (text) => node('#text', text), removeEventListener() {},
         addEventListener(type, listener) { if (type === 'keydown') documentKeydown = listener; },
       },
-      window: { addEventListener() {}, scrollTo() {} },
+      window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} },
       setTimeout: (fn) => { const id = nextId++; timers.set(id, fn); return id; },
       clearTimeout: (id) => timers.delete(id),
       requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
@@ -297,6 +306,135 @@ await test('initial autoplay respects full-text and pause choices', () => {
     'disclosure Space must not restart playback');
 });
 
+await test('closed turn processes build on disclosure and preserve seek state', () => {
+  for (const activation of ['click', 'Enter', ' ']) {
+    const node = viewerNode, timers = new Map(), frames = new Map();
+    let nextId = 1, documentKeydown;
+    const context = {
+      document: {
+        documentElement: { scrollHeight: 0 },
+        createElement: (tag) => node(tag), createElementNS: (_, tag) => node(tag),
+        createTextNode: (text) => node('#text', text), removeEventListener() {},
+        addEventListener(type, listener) { if (type === 'keydown') documentKeydown = listener; },
+      },
+      window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} },
+      setTimeout: (fn) => { const id = nextId++; timers.set(id, fn); return id; },
+      clearTimeout: (id) => timers.delete(id),
+      requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
+      cancelAnimationFrame: (id) => frames.delete(id),
+    };
+    runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+    const viewer = context.window.DshgoViewer;
+    const conv = viewer.readConversation(conversation({ v: 2, entries: [
+      { type: 'turn', t: 0, d: 1000, end: 'completed' },
+      { type: 'user', t: 0, text: 'Question' },
+      { type: 'tool', t: 100, d: 100, name: 'bash', args: { command: 'printf ok' }, summary: 'printf ok', verb: 'Run', status: 'ok', result: 'ok' },
+      { type: 'reply', t: 300, d: 400, text: 'Answer' },
+    ] }));
+    const host = node('div'), control = viewer.mount(host, conv, { download: false, autoplay: false });
+    const walk = (n) => [n, ...n.children.flatMap(walk)];
+    const list = walk(host).find((n) => n.className === 'dv-list');
+    const bodyOf = (row) => row.children.find((n) => n.className === 'dv-body');
+    function activate(line) {
+      if (activation === 'click') { line.click(); return; }
+      const event = new Event('keydown', { bubbles: true, cancelable: true });
+      Object.defineProperties(event, { key: { value: activation }, target: { value: line } });
+      line.listeners.keydown(event);
+      documentKeydown(event); // Explicit target-then-document delivery of the same native Event.
+      assert.equal(event.defaultPrevented, true);
+    }
+    control.showAll();
+    assert.equal(list.children.length, 3);
+    assert.equal(list.children[0].textContent, 'Question');
+    assert.equal(list.children[2].textContent, 'Answer1 秒');
+    const fold = list.children[1], line = fold.firstChild, body = bodyOf(fold);
+    assert.equal(body.hidden, true);
+    assert.equal(line.attrs['aria-expanded'], 'false');
+    assert.equal(body.children.length, 0, 'closed processes have not built their child rows');
+    line.focus();
+    activate(line);
+    assert.equal(list.children[1].firstChild, line, 'first disclosure keeps its focused title');
+    assert.equal(viewerNode.activeElement, line);
+    assert.equal(body.hidden, false);
+    assert.equal(line.attrs['aria-expanded'], 'true');
+    assert.equal(body.children.length, 1);
+    const tool = body.firstChild;
+    assert.equal(tool.textContent, 'Runprintf ok$ printf ok输出ok');
+    tool.firstChild.click();
+    assert.equal(bodyOf(tool).hidden, false);
+    activate(line);
+    assert.equal(body.hidden, true);
+    assert.equal(line.attrs['aria-expanded'], 'false');
+    activate(line);
+    assert.equal(body.children.length, 1, 'reopening the same body does not append duplicates');
+    assert.equal(bodyOf(body.firstChild).hidden, false);
+    assert.equal(control.time, control.duration);
+    control.seek(200);
+    assert.equal(list.children.length, 2);
+    assert.equal(bodyOf(list.children[1]).hidden, false);
+    assert.equal(bodyOf(list.children[1]).textContent, '$ printf ok', 'running tools do not keep a completed result');
+    control.showAll();
+    const restored = bodyOf(list.children[1]);
+    assert.equal(restored.hidden, false, 'an opened fold rebuilds its children immediately after seeking');
+    assert.equal(restored.children.length, 1);
+    assert.equal(bodyOf(restored.firstChild).hidden, false);
+    assert.equal(restored.firstChild.textContent, 'Runprintf ok$ printf ok输出ok');
+    assert.equal(control.time, control.duration);
+    assert.equal(timers.size, 0);
+    assert.equal(frames.size, 0);
+    control.destroy();
+  }
+});
+
+await test('todo dock keyboard activation stays on the disclosure', async () => {
+  const { conversation, assets } = await V.openFile(fixture.file);
+  assert.equal(conversation.entries.find((e) => e.type === 'todos').items.length, 2);
+  const node = viewerNode, host = node('div'), frames = new Map();
+  let nextId = 1, documentKeydown;
+  const context = {
+    document: {
+      documentElement: { scrollHeight: 0 },
+      createElement: (tag) => node(tag), createElementNS: (_, tag) => node(tag),
+      createTextNode: (text) => node('#text', text), removeEventListener() {},
+      addEventListener(type, listener) { if (type === 'keydown') documentKeydown = listener; },
+      get activeElement() { return viewerNode.activeElement; },
+    },
+    window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} }, clearTimeout() {},
+    requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
+    cancelAnimationFrame: (id) => frames.delete(id),
+  };
+  // Public App fixture/openFile/mount/seek; focus is recorded, not browser-dispatched.
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const control = context.window.DshgoViewer.mount(host, conversation, { assets, download: false, autoplay: false });
+  control.seek(5000);
+  const walk = (n) => [n, ...n.children.flatMap(walk)];
+  const dock = walk(host).find((n) => n.className === 'dv-dock');
+  const row = () => dock.firstChild;
+  const snapshot = () => ({ expanded: row().attrs['aria-expanded'] ?? null,
+    lists: dock.children.filter((n) => n.className === 'dv-todos').length, time: control.time, frames: frames.size });
+  const initial = snapshot(), keyboard = [];
+  row().focus();
+  for (const key of ['Enter', ' ']) {
+    const before = row(), event = new Event('keydown', { bubbles: true, cancelable: true });
+    Object.defineProperties(event, { key: { value: key }, target: { value: before } });
+    before.listeners.keydown?.(event);
+    const locallyPrevented = event.defaultPrevented;
+    documentKeydown(event); // Same native Event, explicit target-then-document order.
+    keyboard.push({ key, ...snapshot(), locallyPrevented, prevented: event.defaultPrevented,
+      focused: viewerNode.activeElement === row(), preventScroll: viewerNode.focusOptions?.preventScroll ?? null });
+  }
+  control.pause();
+  const mouse = [];
+  for (let i = 0; i < 2; i++) { row().click(); mouse.push(snapshot()); }
+  control.destroy();
+  assert.deepEqual(mouse.map((s) => s.lists), [1, 0], 'existing click path remains the positive control');
+  assert.deepEqual(keyboard, ['Enter', ' '].map((key, i) => ({ key, expanded: String(i === 0), lists: i === 0 ? 1 : 0,
+    time: 5000, frames: 0, locallyPrevented: true, prevented: true, focused: true, preventScroll: true })),
+    'Enter opens and Space closes the current todo row without starting playback');
+  assert.deepEqual(initial, { expanded: 'false', lists: 0, time: 5000, frames: 0 });
+  assert.deepEqual(mouse.map((s) => s.expanded), ['true', 'false']);
+});
+
 await test('closing an image releases its document keyboard listener', async () => {
   const { conversation, assets } = await V.openFile(fixture.file);
   assert.equal(Object.keys(assets).length, 1);
@@ -312,7 +450,7 @@ await test('closing an image releases its document keyboard listener', async () 
     addEventListener(type, listener) { if (type === 'keydown') keydown.add(listener); },
     removeEventListener(type, listener) { if (type === 'keydown') keydown.delete(listener); },
   };
-  const context = { document, window: { addEventListener() {}, scrollTo() {} }, clearTimeout() {} };
+  const context = { document, window: { addEventListener() {}, removeEventListener() {}, scrollTo() {} }, clearTimeout() {} };
   // Real public mount and image handlers; nodes record removal/listeners, not layout or heap use.
   runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
   const control = context.window.DshgoViewer.mount(host, conversation, { assets, download: false, autoplay: false });
@@ -340,6 +478,42 @@ await test('closing an image releases its document keyboard listener', async () 
   control.destroy();
   assert.equal(keydown.size, 0);
   assert.deepEqual(afterClick, [baseline, baseline, baseline]);
+});
+
+await test('destroying a viewer releases only its window scroll listener', () => {
+  const node = viewerNode;
+  let heightReads = 0, externalCalls = 0;
+  const window = Object.assign(new EventTarget(), { scrollY: 0, innerHeight: 500, scrollTo() {} });
+  window.addEventListener('scroll', () => { externalCalls++; });
+  const context = {
+    document: {
+      documentElement: { get scrollHeight() { heightReads++; return 1000; } },
+      createElement: (tag) => node(tag), createElementNS: (_, tag) => node(tag),
+      createTextNode: (text) => node('#text', text), addEventListener() {}, removeEventListener() {},
+    },
+    window, clearTimeout() {},
+  };
+  // Public mount/destroy and native event dispatch; this records callbacks, not layout or heap use.
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const viewer = context.window.DshgoViewer;
+  const conv = viewer.readConversation(conversation({ entries: [
+    { type: 'reply', t: 0, d: 100, text: 'Ready' },
+  ] }));
+  const first = viewer.mount(node('div'), conv, { download: false, autoplay: false });
+  const second = viewer.mount(node('div'), conv, { download: false, autoplay: false });
+  function scrollReads() {
+    heightReads = 0;
+    window.dispatchEvent(new Event('scroll'));
+    return heightReads;
+  }
+  assert.equal(scrollReads(), 2);
+  assert.equal(externalCalls, 1);
+  first.destroy();
+  assert.equal(scrollReads(), 1, 'the other viewer still receives scroll events');
+  assert.equal(externalCalls, 2);
+  second.destroy();
+  assert.equal(scrollReads(), 0, 'destroyed viewers receive no scroll callbacks');
+  assert.equal(externalCalls, 3, 'the unrelated listener remains attached');
 });
 
 await test('a reply carries its intelligent-ui cards', async () => {
@@ -535,6 +709,90 @@ await test('paragraph-ending backslashes remain literal while hard breaks still 
     return parent.children.map((block) => [block.tag, block.textContent, block.children.filter((c) => c.tag === 'br').length]);
   });
   assert.deepEqual(actual, cases.map(({ blocks }) => blocks));
+});
+
+await test('paragraph spaces preserve hard-break ordering and long plain text', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const cases = [
+    { source: 'A \nB', blocks: [['P', 'A \nB', 0]] },
+    { source: 'A  \t\nB', blocks: [['P', 'A  \t\nB', 0]] },
+    { source: 'A  \u00a0\nB', blocks: [['P', 'A  \u00a0\nB', 0]] },
+    { source: 'A  \\\nB', blocks: [['P', 'AB', 1]] },
+    { source: 'A \\\nB', blocks: [['P', 'A B', 1]] },
+    { source: 'A\\  \nB', blocks: [['P', 'A\\B', 1]] },
+    { source: 'A  \n# B', blocks: [['P', 'A', 0], ['H1', 'B', 0]] },
+  ];
+  const long = 'alpha' + ' '.repeat(16384) + 'x\nnext';
+  cases.push({ source: long, blocks: [['P', long, 0]] });
+  for (const { source, blocks } of cases) {
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    assert.deepEqual(host.children.map((block) => [
+      block.tagName, block.textContent, block.children.filter((child) => child.tagName === 'BR').length,
+    ]), blocks);
+  }
+});
+
+await test('markdown headings keep literal trailing hashes', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const cases = [
+    { source: '# C#', tag: 'H1', text: 'C#' },
+    { source: '## Release# \t', tag: 'H2', text: 'Release#' },
+    { source: '### C# ###   ', tag: 'H3', text: 'C#' },
+    { source: '# Plain ###', tag: 'H1', text: 'Plain' },
+    { source: '# ###', tag: 'H1', text: '' },
+    { source: '# Topic ### followed', tag: 'H1', text: 'Topic ### followed' },
+    { source: '# **C#**', tag: 'H1', text: 'C#' },
+  ];
+  const actual = cases.map(({ source }) => {
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    return host.children.map((block) => [block.tagName, block.textContent]);
+  });
+  const expected = cases.map(({ tag, text }) => [[tag, text]]);
+  assert.deepEqual(actual, expected);
+  // A long whitespace run inside a heading is parsed in one pass (no backtracking across it).
+  const long = node('div');
+  context.DshgoViewer.markdown('# ' + ' '.repeat(200000) + 'x', long);
+  assert.deepEqual(long.children.map((block) => [block.tagName, block.textContent]), [['H1', 'x']]);
+});
+
+await test('table separators retain their grammar with long whitespace', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  function render(source) {
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    return host;
+  }
+  const accepted = ['--', '|--', '--|', '|--|', ' :-- | --: | :---: ', '\t|\u00a0:--:\u2003|\ufeff'];
+  const rejected = ['', '|', '||', '| -- || -- |', '| - |', '| : -- |', '| -- : |', '| -- x |', '| --\\|-- |', '| `--` |'];
+  for (const [separators, count] of [[accepted, 1], [rejected, 0]]) {
+    for (const separator of separators) {
+      const host = render('| A | B |\n' + separator);
+      const tables = host.children.filter((block) => block.tagName === 'TABLE');
+      assert.equal(tables.length, count, JSON.stringify(separator));
+      if (count) assert.deepEqual(tables[0].children[0].children[0].children.map((cell) => cell.textContent), ['A', 'B']);
+    }
+  }
+  const header = '--' + ' '.repeat(16384) + 'x';
+  const host = render('| 名称 |\n| ' + header + ' |\n| -- |');
+  assert.deepEqual(host.children.map((block) => block.tagName), ['P', 'TABLE']);
+  assert.equal(host.children[0].textContent, '| 名称 |');
+  const table = host.children[1];
+  assert.equal(table.children[0].children[0].children[0].textContent, header);
+  assert.equal(table.children[1].children.length, 0);
 });
 
 await test('markdown preserves underscore boundaries and escaped table separators', () => {
@@ -733,12 +991,120 @@ await test('code fences close only with the same marker and sufficient length', 
   ]));
 });
 
+await test('code fence indentation agrees in rendering and streaming repair', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const cases = [
+    { open: '', close: '   ', marker: '````', closes: true },
+    { open: '\t', close: '\t', marker: '````', closes: true },
+    { open: '\t', close: ' \t', marker: '````', closes: true },
+    { open: '\t', close: '    ', marker: '~~~~', closes: true },
+    { open: '', close: '    ', marker: '````', closes: false },
+    { open: '   ', close: '    ', marker: '````', closes: false },
+    { open: '', close: '\t', marker: '~~~~', closes: false },
+  ];
+  for (const { open, close, marker, closes } of cases) {
+    const first = open + marker + 'markdown', candidate = close + marker;
+    const body = closes ? 'value **' : candidate + '\nvalue **';
+    const source = [first, body, closes ? candidate : marker, 'outside'].join('\n');
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    assert.deepEqual(host.children.map((block) => block.className === 'dv-code'
+      ? ['code', block.children[0].children[0].textContent, block.children[1].children[0].textContent]
+      : [block.tagName, block.textContent]), [['code', 'markdown', body], ['P', 'outside']]);
+    const prefix = [first, candidate, 'value **'].join('\n');
+    assert.equal(context.DshgoViewer.repairStream(prefix), closes ? prefix + '**' : prefix);
+  }
+});
+
 await test('streaming repair treats fences the way the renderer does', () => {
   // A shorter fence inside a longer one is code, so its text is left alone.
   assert.equal(V.repairStream('````text\n```\nvalue **'), '````text\n```\nvalue **');
   assert.equal(V.repairStream('```text\n~~~\nvalue **'), '```text\n~~~\nvalue **');
   // Once the block is closed, an unfinished bold run outside it is completed.
   assert.equal(V.repairStream('````text\n```\n````\nvalue **'), '````text\n```\n````\nvalue ****');
+});
+
+await test('markdown starts a sibling list when its ordered kind changes', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const isList = (n) => n.tagName === 'OL' || n.tagName === 'UL';
+  const shape = (list) => [
+    list.tagName, list.tagName === 'OL' ? (list.start ?? 1) : null,
+    list.children.map((li) => [li.textContent, ...li.children.filter(isList).map(shape)]),
+  ];
+  const cases = [
+    { source: '1. 打开设置\n2. 保存\n- 提示', lists: [
+      ['OL', 1, [['打开设置'], ['保存']]], ['UL', null, [['提示']]],
+    ] },
+    { source: '- 提示\n3. 第三步\n4. 第四步', lists: [
+      ['UL', null, [['提示']]], ['OL', 3, [['第三步'], ['第四步']]],
+    ] },
+    { source: '1. 主项\n   - 子提示\n   2. 子步骤\n2. 下一项', lists: [
+      ['OL', 1, [['主项子提示子步骤', ['UL', null, [['子提示']]], ['OL', 2, [['子步骤']]]], ['下一项']]],
+    ] },
+    { source: '1. 一\n2. 二', lists: [['OL', 1, [['一'], ['二']]]] },
+    { source: '- 概览\n0. 准备\n1. 运行', lists: [['UL', null, [['概览']]], ['OL', 0, [['准备'], ['运行']]]] },
+    { source: '- 一\n- 二', lists: [['UL', null, [['一'], ['二']]]] },
+  ];
+  const actual = cases.map(({ source }) => {
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    return host.children.map(shape);
+  });
+  const expected = cases.map(({ lists }) => lists);
+  assert.deepEqual(actual.slice(3), expected.slice(3));
+  assert.deepEqual(actual, expected);
+});
+
+await test('inline code at the start of a line does not open a fence', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  function render(source) {
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    return host.children.map((block) => block.className === 'dv-code'
+      ? ['code', block.children[0].children[0].textContent, block.children[1].children[0].textContent]
+      : [block.tagName, block.textContent, block.children.filter((n) => n.tagName === 'CODE').map((n) => n.textContent)]);
+  }
+  for (const [open, close] of [['```text', '```'], ['~~~text`info', '~~~']]) {
+    assert.deepEqual(render([open, 'alpha', close, '', 'outside'].join('\n')),
+      [['code', 'text', 'alpha'], ['P', 'outside', []]]);
+    const prefix = open + '\nvalue **';
+    assert.equal(context.DshgoViewer.repairStream(prefix), prefix);
+  }
+  for (const [indent, marker, code] of [['', '```', 'example'], ['', '````', '**literal**'], ['   ', '```', 'example'], ['\t', '```', 'example']]) {
+    const first = indent + marker + code + marker;
+    assert.deepEqual(render(first + '\n\noutside'), [['P', indent + code, [code]], ['P', 'outside', []]]);
+    const prefix = first + '\n\nvalue **';
+    assert.equal(context.DshgoViewer.repairStream(prefix), prefix + '**');
+  }
+});
+
+await test('table separators are consumed with or without edge pipes', () => {
+  const node = mountNode;
+  const context = { document: { createElement: (tag) => node(tag), createTextNode: (text) => node('#text', text) } };
+  runInNewContext(readFileSync(join(here, '..', 'viewer.js'), 'utf8'), context);
+  const rows = (section) => section.children.map((row) => row.children.map((cell) => cell.textContent));
+  for (const separator of ['| -- | -- |', '-- | --', '-- | -- |', '| -- | --']) {
+    const source = ['| A | B |', separator, '| a | b |', 'after'].join('\n');
+    const reply = context.DshgoViewer.readConversation(conversation({ entries: [{ type: 'reply', text: source }] })).entries[0];
+    assert.equal(reply.text, source);
+    const host = node('div');
+    context.DshgoViewer.markdown(reply.text, host);
+    assert.deepEqual(host.children.map((block) => block.tagName === 'TABLE'
+      ? ['TABLE', rows(block.children[0]), rows(block.children[1])]
+      : [block.tagName, block.textContent]), [['TABLE', [['A', 'B']], [['a', 'b']]], ['P', 'after']]);
+  }
 });
 
 console.log(`${passed} passed`);

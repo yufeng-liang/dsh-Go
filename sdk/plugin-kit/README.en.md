@@ -52,6 +52,12 @@ export const meta = portableMeta((_args, value) => portableCard({
 - Media accepts `https://` only. The chat card iframe CSP always allows https images, fonts, audio and video (the renderer's `Xk` carries `https:` in its img/font/media directives), so https images load in chat without any `policy`; `allowMedia` / `mediaOrigins` only affect the share snapshot path (the top-level document CSP is built from `policy` on the Dart side). Layer 4 writes `policy` inside the envelope, layer 5 puts it on `presentationMeta` — `options.policy` is wired on `portableCard()`, `portableHtml()`, `portableWidget()`, `portableFragment()` and `portableMedia()`. The app reads `allowMedia` / `mediaOrigins` / `mapTiles` / `openLinkOrigins`; the kit applies no key whitelist and passes the rest through (a non-plain object, a function or a cycle drops the whole policy without affecting the card). This envelope expresses images only — for video use the layer-2 `dsh-go/media` media card, which wants `items`, so this kit exports `PORTABLE_MEDIA_KEY` as a constant and never builds it.
 - Structured cards also accept `charts` / `accent` / `style`; these builders do not construct them — write the envelope by hand when you need them.
 
+## Host 0.3 and the native protocol
+
+This kit defines the app's `dshGo` manifests, views and bridge messages; it does not duplicate engine Agent / Session types. Use the target engine packages' public types for 0.3.0-rc.1 `ctx.agents` and `SessionData`. The native protocol remains v1, with view v1 / v2 support, so this migration does not change wire schemas or generated types. Web settings contributions use `settings.section` after removal of `settings.plugins.tab`. See [Compatibility and versions](../../docs/plugins/en/versions.md).
+
+The template retains its old 0.2.x range and adds 0.3. `createTestHost()` simulates the native plugin seam, not a complete AgentRegistry or SessionData; plugins using those services also need real host validation. The 0.3 host requires Node `^24.22.3 || >=26.13.1`; the kit's own lower bound is not the host's lower bound.
+
 ## check
 
 ```sh

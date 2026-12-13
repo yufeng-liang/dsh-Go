@@ -56,7 +56,7 @@
     },
     {
       "path": "app/test/companion/companion_page_test.dart",
-      "sha256": "be1d4e9d0daee3c7f55719556cc14d54143f5e7bea36ab677ba94ec5e482730c"
+      "sha256": "899b3a798573ea4deba21069e371bab98babbd9f06574b55e1cdaf0895f864ce"
     },
     {
       "path": "app/test/companion/companion_recall_room_test.dart",
@@ -164,7 +164,7 @@
     },
     {
       "path": "packages/dsh_client/test/companion_social_visit_store_test.dart",
-      "sha256": "92c335d1b79a7d1bc7c975ae375729ed75e7270b3cf640940b513cea95be8c7b"
+      "sha256": "656e48980716c9208ab1900d402978545db6417c542439046aafce51258b43bd"
     },
     {
       "path": "packages/dsh_client/test/companion_migration_recovery_test.dart",
@@ -180,7 +180,7 @@
     },
     {
       "path": "packages/dsh_client/test/support/fake_dsh.dart",
-      "sha256": "b28a529e4db6632944d724108c9f2b35a699760ef532d7466f4ba2ababad7e38"
+      "sha256": "980dbf4c628769a60df8725a6d0db7d8b77a0aad81f4f2e2bd551b54e2b1b41d"
     },
     {
       "path": "packages/dsh_client/test/support/old_memory_schema.dart",
@@ -192,11 +192,11 @@
     },
     {
       "path": "runtime/tests/companion-chat-usage-integration.test.mjs",
-      "sha256": "43298574af8c3cb6854f6260143ae69d25e18394b3ad1569e0617090d4720eb7"
+      "sha256": "712e1d5406e70a1a076160e84248365b114e6d398253cdcd6c3c9e5514f17c12"
     },
     {
       "path": "runtime/tests/companion-phone-memory-integration.test.mjs",
-      "sha256": "e9705a11a8739ab2508f690e87fd33eb8f5717656bf559ca5ce65cf4068c7a3e"
+      "sha256": "36fb7873d0422a1440c6d2a621d0d68bbce26e7f2a397b86a01b5f3e5921a139"
     },
     {
       "path": "runtime/tests/companion-phone-memory-replay.test.mjs",
@@ -212,7 +212,7 @@
     },
     {
       "path": "runtime/tests/fixtures/companion-recall-engine.mjs",
-      "sha256": "661720e41092b7a685fd26db8e558d4ee4fd68c83522d3339274fc448323127f"
+      "sha256": "0db021cf903e8388bab15088de3fb396f2a4ceab765fc3e4a9c8d7c86dbdb53c"
     },
     {
       "path": "tooling/companion/fixtures/phone-context.json",

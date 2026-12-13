@@ -8,8 +8,9 @@ import 'package:test/test.dart';
 import 'background_session_read_test.dart' as wire;
 
 Object? captured(String endpoint) {
+  final fixtureEndpoint = endpoint == 'models/catalog' ? 'session/modelCatalog' : endpoint;
   final rows = jsonDecode(File('test/fixtures/rpc_exchanges.json').readAsStringSync()) as List;
-  final row = rows.cast<Map<String, dynamic>>().firstWhere((r) => r['endpoint'] == endpoint);
+  final row = rows.cast<Map<String, dynamic>>().firstWhere((r) => r['endpoint'] == fixtureEndpoint);
   return (row['response'] as Map)['result']['value'];
 }
 
@@ -32,14 +33,10 @@ void main() {
   for (final background in [false, true]) {
     group(background ? 'list worker' : 'legacy lists', () {
       test('captured model catalog retains defaults, descriptions and effort order', () async {
-        final data = captured('session/modelCatalog');
+        final data = captured('models/catalog');
         final server = await wire.host((request, body) async {
-          // The stock worker keeps the pre-0.2.3 name (newer hosts answer
-          // 404 and listModels() retries over RPC); the legacy path uses
-          // the current controller name.
-          final endpoint = background ? 'session/modelCatalog' : 'models/catalog';
-          expect(request.uri.path, '/mount/api/$endpoint');
-          expect(body['method'], endpoint);
+          expect(request.uri.path, '/mount/api/models/catalog');
+          expect(body['method'], 'models/catalog');
           expect(body['payload'], {'args': <String, Object?>{}});
           await wire.answer(request, wire.envelope(body, data), compressed: true);
         });
@@ -271,7 +268,7 @@ void main() {
     final server = await wire.host((request, body) async {
       final endpoint = body['method'] as String;
       reached.add(endpoint);
-      if (endpoint == 'session/modelCatalog') await releaseModels.future;
+      if (endpoint == 'models/catalog') await releaseModels.future;
       final value = switch (endpoint) {
         'settings/describe' => {
           'namespaces': [
@@ -329,53 +326,6 @@ void main() {
     ]);
   });
 
-  test('falls back to the legacy catalog name when models/catalog is absent', () async {
-    final seen = <String>[];
-    final server = await wire.host((request, body) async {
-      final endpoint = body['method'] as String;
-      seen.add(endpoint);
-      if (endpoint == 'models/catalog') {
-        await wire.answer(request, {
-          'type': 'server-response',
-          'rpcId': body['rpcId'],
-          'result': {
-            'ok': false,
-            'error': {'code': 'METHOD_NOT_ALLOWED', 'message': 'endpoint is not allowed'},
-          },
-        });
-        return;
-      }
-      await wire.answer(request, wire.envelope(body, captured('session/modelCatalog')));
-    });
-    final client = connect(server, background: false);
-    expect((await client.listModels()).models, isNotEmpty);
-    expect(seen, ['models/catalog', 'session/modelCatalog']);
-    // The resolved generation is cached: the next read skips the probe.
-    expect((await client.listModels()).models, isNotEmpty);
-    expect(seen, ['models/catalog', 'session/modelCatalog', 'session/modelCatalog']);
-  });
-
-  test('a business error on models/catalog is not masked by the legacy name', () async {
-    final seen = <String>[];
-    final server = await wire.host((request, body) async {
-      final endpoint = body['method'] as String;
-      seen.add(endpoint);
-      await wire.answer(request, {
-        'type': 'server-response',
-        'rpcId': body['rpcId'],
-        'result': {
-          'ok': false,
-          'error': {'code': 'models/provider-credentials-unavailable', 'message': 'no credential'},
-        },
-      });
-    });
-    final client = connect(server, background: false);
-    await expectLater(
-      client.listModels(),
-      throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'models/provider-credentials-unavailable')),
-    );
-    expect(seen, ['models/catalog']);
-  });
   test('model row overflow fails visibly and preserves subsequent reads', () async {
     var overflow = true;
     final server = await wire.host((request, body) async {
@@ -385,7 +335,7 @@ void main() {
                 {'id': 'huge', 'models': List.filled(100001, <String, Object?>{})},
               ],
             }
-          : captured('session/modelCatalog');
+          : captured('models/catalog');
       await wire.answer(request, wire.envelope(body, data));
     });
     final client = connect(server, background: true);

@@ -52,6 +52,12 @@ export const meta = portableMeta((_args, value) => portableCard({
 - 媒体只收 `https://`。聊天卡 iframe 的 CSP 恒放行 https 图片、字体与音视频（渲染器 Xk 里 img/font/media 三条指令都带 `https:`），所以 https 图片在聊天里直接加载，不需要 `policy`；`allowMedia` / `mediaOrigins` 只影响分享快照那条链路（顶层文档 CSP 由 Dart 侧按 `policy` 生成）。第 4 层把 `policy` 写在 envelope 里，第 5 层写在 `presentationMeta` 上——`portableCard()` `portableHtml()` `portableWidget()` `portableFragment()` `portableMedia()` 的 `options.policy` 都已接线。App 读 `allowMedia` / `mediaOrigins` / `mapTiles` / `openLinkOrigins`，本包不设键白名单，其余键照传（不是普通对象、含函数或循环引用时整段丢掉，不影响出卡）。这个 envelope 只能表达图片，视频要用第 2 层的 `dsh-go/media` 媒体卡（那张卡认 `items`，所以本包只导出 `PORTABLE_MEDIA_KEY` 常量，不构造它）。
 - App 的结构化卡还认 `charts` / `accent` / `style`，这几个 builder 不构造它们；需要时按文档手写 envelope。
 
+## 宿主 0.3 与原生协议
+
+这个工具包定义 App 的 `dshGo` 清单、视图和桥接消息，不复制宿主 Agent / Session 的类型。0.3.0-rc.1 的 `ctx.agents` 与 `SessionData` 用目标引擎包的公开类型；已有原生协议仍是 v1，视图继续支持 v1 / v2，因此本次无需改变 wire schema 或生成类型。网页设置贡献从已删除的 `settings.plugins.tab` 改用 `settings.section`。迁移细节见[兼容与版本](../../docs/plugins/versions.md)。
+
+模板保留旧 0.2.x 范围并加入 0.3。`createTestHost()` 只模拟原生插件接缝，不提供完整的 AgentRegistry 或 SessionData；使用这些服务的插件还须在实际宿主验证。安装目标需要满足宿主 Node 范围 `^24.22.3 || >=26.13.1`，工具包自身的 Node 下限不代表宿主下限。
+
 ## check
 
 ```sh

@@ -611,9 +611,11 @@
   function paragraph(lines, parent) {
     var p = el('p');
     lines.forEach(function (l, i) {
-      if (i > 0) p.appendChild(/ {2,}$|\\$/.test(lines[i - 1]) ? el('br') : document.createTextNode('\n'));
+      if (i > 0) p.appendChild(/ {2}$|\\$/.test(lines[i - 1]) ? el('br') : document.createTextNode('\n'));
       if (i + 1 < lines.length) l = l.replace(/\\$/, '');
-      inline(l.replace(/ {2,}$/, ''), p);
+      var end = l.length;
+      while (end > 0 && l.charAt(end - 1) === ' ') end--;
+      inline(l.length - end > 1 ? l.slice(0, end) : l, p);
     });
     parent.appendChild(p);
   }
@@ -654,9 +656,13 @@
     lines.forEach(function (item) {
       while (stack.length && item.indent < stack[stack.length - 1].indent) stack.pop();
       var top = stack[stack.length - 1];
+      if (top && item.indent === top.indent && (top.el.tagName === 'OL') !== item.ordered) {
+        stack.pop();
+        top = stack[stack.length - 1];
+      }
       if (!top || item.indent > top.indent) {
         var listEl = el(item.ordered ? 'ol' : 'ul');
-        if (item.ordered && item.start > 1) listEl.start = item.start;
+        if (item.ordered && item.start !== 1) listEl.start = item.start;
         if (top && top.lastLi) top.lastLi.appendChild(listEl); else parent.appendChild(listEl);
         top = { indent: item.indent, el: listEl, lastLi: null };
         stack.push(top);
@@ -668,10 +674,37 @@
     });
   }
 
-  /** What closes the code fence [line] opens (same marker, at least as long), or null. */
+  function indentWidth(line) {
+    var width = 0;
+    for (var i = 0; i < line.length; i++) {
+      if (line.charAt(i) === ' ') width++;
+      else if (line.charAt(i) === '\t') width += 4 - width % 4; // tab stops
+      else break;
+    }
+    return width;
+  }
+
+  /** What closes the code fence [line] opens (marker, length and indentation), or null. */
   function fenceCloser(line) {
     var fence = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    return fence && new RegExp('^' + fence[1].charAt(0) + '{' + fence[1].length + ',}$');
+    if (!fence || (fence[1].charAt(0) === '`' && line.indexOf('`', fence[0].length) !== -1)) return null;
+    var closing = new RegExp('^' + fence[1].charAt(0) + '{' + fence[1].length + ',}$');
+    var maxIndent = Math.max(3, indentWidth(line));
+    return function (candidate) { return closing.test(candidate.trim()) && indentWidth(candidate) <= maxIndent; };
+  }
+
+  /** A heading's text without its closing run of #s, which needs a space before it. */
+  function headingText(s) {
+    var t = s.trim(), k = t.length;
+    while (k && t.charAt(k - 1) === '#') k--;
+    return k === 0 || /\s/.test(t.charAt(k - 1)) ? t.slice(0, k).trim() : t;
+  }
+
+  function tableSeparator(line) {
+    var s = line.trim();
+    if (s.charAt(0) === '|') s = s.slice(1);
+    if (s.charAt(s.length - 1) === '|') s = s.slice(0, -1);
+    return s.split('|').every(function (cell) { return /^:?-{2,}:?$/.test(cell.trim()); });
   }
 
   function markdown(src, parent) {
@@ -682,13 +715,13 @@
     while (i < lines.length) {
       var l = lines[i];
       var fence = /^\s{0,3}(`{3,}|~{3,})\s*([^`\s]*)?.*$/.exec(l);
-      if (fence) {
+      var closing = fence && fenceCloser(l);
+      if (closing) {
         flush();
-        var closing = fenceCloser(l);
         var lang = (fence[2] || '').toLowerCase();
         var body = [];
         i++;
-        while (i < lines.length && !closing.test(lines[i].trim())) {
+        while (i < lines.length && !closing(lines[i])) {
           body.push(lines[i]);
           i++;
         }
@@ -709,8 +742,8 @@
         continue;
       }
       if (!l.trim()) { flush(); i++; continue; }
-      var h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
-      if (h) { flush(); var he = el('h' + h[1].length); inline(h[2], he); parent.appendChild(he); i++; continue; }
+      var h = /^\s{0,3}(#{1,6})\s(.*)$/.exec(l);
+      if (h) { flush(); var he = el('h' + h[1].length); inline(headingText(h[2]), he); parent.appendChild(he); i++; continue; }
       if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); parent.appendChild(el('hr')); i++; continue; }
       if (/^\s{0,3}>/.test(l)) {
         flush();
@@ -721,9 +754,10 @@
         parent.appendChild(bq);
         continue;
       }
-      if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && tableSeparator(lines[i + 1])) {
         flush();
-        var rows = [];
+        var rows = [l, lines[i + 1]];
+        i += 2;
         while (i < lines.length && /^\s*\|.*\|?\s*$/.test(lines[i]) && lines[i].trim()) { rows.push(lines[i]); i++; }
         table(rows, parent);
         continue;
@@ -756,7 +790,7 @@
     var lines = text.split('\n');
     var closing = null;
     lines.forEach(function (l) {
-      if (closing) { if (closing.test(l.trim())) closing = null; } else closing = fenceCloser(l);
+      if (closing) { if (closing(l)) closing = null; } else closing = fenceCloser(l);
     });
     if (closing) return text; // inside a code block: shown as code already
     var last = lines[lines.length - 1];
@@ -1191,10 +1225,11 @@
       return row;
     }
 
-    function toggle(ln, row, body, key) {
+    function toggle(ln, row, body, key, onOpen) {
       ln.setAttribute('aria-expanded', String(!body.hidden));
       function flip() {
         var open = body.hidden;
+        if (open && onOpen) onOpen();
         body.hidden = !open;
         ln.setAttribute('aria-expanded', String(open));
         row.classList.toggle('dv-open', open);
@@ -1230,7 +1265,7 @@
       return parts.join(' · ');
     }
 
-    function foldRow(key, tools, messages, thoughts, children) {
+    function foldRow(key, tools, messages, thoughts, buildChildren) {
       var row = el('div', 'dv-row dv-proc' + (openKeys[key] ? ' dv-open' : ''));
       var ln = el('div', 'dv-line');
       ln.setAttribute('role', 'button');
@@ -1246,9 +1281,14 @@
       row.appendChild(ln);
       var body = el('div', 'dv-body');
       body.hidden = !openKeys[key];
-      children.forEach(function (c) { c.classList.add('dv-quiet'); body.appendChild(c); });
+      function fill() {
+        if (!buildChildren) return;
+        buildChildren().forEach(function (c) { c.classList.add('dv-quiet'); body.appendChild(c); });
+        buildChildren = null;
+      }
+      if (!body.hidden) fill();
       row.appendChild(body);
-      toggle(ln, row, body, key);
+      toggle(ln, row, body, key, fill);
       return row;
     }
 
@@ -1368,7 +1408,9 @@
       var sig = 'f' + procParts.length + (openKeys[key] ? 'o' : '') + procParts.map(function (p) { return p.key + p.sig; }).join(',');
       out.push({
         key: key, sig: sig, build: function () {
-          return foldRow(key, tools, messages, thoughts, procParts.map(function (p) { return p.build(); }));
+          return foldRow(key, tools, messages, thoughts, function () {
+            return procParts.map(function (p) { return p.build(); });
+          });
         }
       });
       keptParts.forEach(function (x) { out.push(x); });
@@ -1405,6 +1447,7 @@
       }
       var sig = JSON.stringify([todos, goal && goal.text, goal && goal.phase, running, todoOpen]);
       if (dock.dataset.sig === sig) return;
+      var refocus = document.activeElement === dock.firstChild;
       dock.dataset.sig = sig;
       dock.textContent = '';
       dock.hidden = !(todos && todos.length) && !goal;
@@ -1414,6 +1457,7 @@
         var row = el('div', 'dv-dock-row');
         row.setAttribute('role', 'button');
         row.tabIndex = 0;
+        row.setAttribute('aria-expanded', String(todoOpen));
         var g = el('span', 'dv-glyph');
         g.style.background = 'var(--dv-t6)';
         g.style.color = 'var(--dv-o6)';
@@ -1422,8 +1466,14 @@
         row.appendChild(el('b', null, done + '/' + todos.length));
         row.appendChild(el('span', 'dv-detail', done === todos.length ? tr('allDone') : ((running && cur.status === 'in_progress') ? tr('now') : tr('next')) + cur.text));
         row.appendChild(icon('chevron', 'dv-chev'));
-        row.addEventListener('click', function () { todoOpen = !todoOpen; renderDock(); });
+        function flip() { todoOpen = !todoOpen; renderDock(); }
+        row.addEventListener('click', flip);
+        row.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); }
+        });
         dock.appendChild(row);
+        // A redraw during playback keeps keyboard focus on the row.
+        if (refocus) row.focus({ preventScroll: true });
         if (todoOpen) {
           var ul = el('ul', 'dv-todos');
           todos.forEach(function (t) {
@@ -1522,12 +1572,17 @@
       speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
       speedBtn.textContent = speed + '×';
     });
-    seek.addEventListener('input', function () { follow = true; seekTo(Number(seek.value)); });
+    seek.addEventListener('input', function () {
+      follow = true;
+      var value = Number(seek.value);
+      seekTo(value === Number(seek.max) ? duration : value);
+    });
     allBtn.addEventListener('click', function () { showAll(); window.scrollTo(0, 0); });
-    window.addEventListener('scroll', function () {
+    function onScroll() {
       var gapPx = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
       follow = gapPx < 80;
-    }, { passive: true });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
     function onKey(ev) {
       if (ev.defaultPrevented) return;
       if (ev.target && /INPUT|TEXTAREA|BUTTON|A/.test(ev.target.tagName)) return;
@@ -1543,7 +1598,12 @@
     return {
       play: play, pause: pause, seek: seekTo, showAll: showAll,
       get time() { return now; }, get duration() { return duration; },
-      destroy: function () { pause(); document.removeEventListener('keydown', onKey); host.textContent = ''; }
+      destroy: function () {
+        pause();
+        window.removeEventListener('scroll', onScroll);
+        document.removeEventListener('keydown', onKey);
+        host.textContent = '';
+      }
     };
   }
 

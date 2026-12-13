@@ -62,11 +62,18 @@ class FakeSocialController extends CompanionSocialController {
 
   /// Holds publishing until completed, as a sync ahead of it in the queue would.
   Completer<void>? publishGate;
+  Object? publishFailure;
+  bool Function(SocialCard card)? publishRejects;
 
   @override
   Future<void> publishCard(SocialCard card) async {
     calls.add('publish');
     await publishGate?.future;
+    if (publishRejects?.call(card) ?? false) throw const SocialException(SocialFailure.privateText);
+    if (publishFailure case final failure?) {
+      publishFailure = null;
+      throw failure;
+    }
     state = _with(card: card, clearDraft: true);
   }
 
@@ -134,6 +141,9 @@ class FakeSocialController extends CompanionSocialController {
       outing: SocialOuting(neighbor: neighbor, gift: gift, startedAt: DateTime(2026, 12, 9, 15)),
     );
   }
+
+  /// Her trip ended; the room hasn't told the owner yet.
+  void comeHome(VisitPostcard postcard) => state = _with(homecoming: postcard);
 
   @override
   void acknowledgeHomecoming() => state = _with(clearHomecoming: true);

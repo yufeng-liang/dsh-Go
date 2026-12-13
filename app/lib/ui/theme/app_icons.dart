@@ -30,13 +30,15 @@ abstract final class AppIcons {
   /// 可切换的选择器:主机、工作区、余额。
   static const dropdown = DshGlyphs.caretUpDown;
   static const openExternal = DshGlyphs.arrowSquareOut;
+
+  /// 外链、更多入口。
   static const openLink = DshGlyphs.arrowUpRight;
   static const openWith = DshGlyphs.dotsNine;
   static const allFeatures = DshGlyphs.dotsNine;
   static const browser = DshGlyphs.browser;
 
-  /// 卡片右上角「全屏查看」。字体子集暂无四角外扩形,先复用外链字形;
-  /// 以后补了字形改这一行即可。
+  /// 图表、函数图、表格与卡片右上角的「全屏查看」。字体子集暂无四角外扩形,
+  /// 先复用外链字形;以后补了字形改这一行即可。
   static const fullscreen = DshGlyphs.arrowSquareOut;
   static const scrollToBottom = DshGlyphs.arrowDown;
   static const scrollToTop = DshGlyphs.arrowUp;
@@ -352,6 +354,8 @@ abstract final class AppIcons {
   static const subagents = DshGlyphs.treeStructure;
   static const workflow = DshGlyphs.flowArrow;
   static const todo = DshGlyphs.listChecks;
+  /// DSH 0.3 时间线: the agent's task tree for a long task (dock bar, sheet).
+  static const timeline = DshGlyphs.treeStructure;
   static const goal = DshGlyphs.flag;
 
   /// 创意工坊: the place itself, and reporting an item there (ui/workshop).
