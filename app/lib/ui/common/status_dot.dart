@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../performance/refresh_rate.dart';
 import '../theme/motion.dart';
 import '../theme/semantic_colors.dart';
 import 'native_animation_surface.dart';
@@ -78,6 +79,7 @@ class _FlutterStatusDot extends StatefulWidget {
 class _StatusDotState extends State<_FlutterStatusDot> with SingleTickerProviderStateMixin {
   AnimationController? _pulse;
   Animation<double>? _opacity;
+  final _passive = PassiveMotionHandle();
 
   @override
   void didChangeDependencies() {
@@ -92,6 +94,7 @@ class _StatusDotState extends State<_FlutterStatusDot> with SingleTickerProvider
   }
 
   void _sync() {
+    final tickersEnabled = TickerMode.valuesOf(context).enabled;
     if (widget.tone == StatusTone.busy && !AppMotion.reduced(context)) {
       final pulse = _pulse ??= AnimationController(
         vsync: this,
@@ -99,15 +102,20 @@ class _StatusDotState extends State<_FlutterStatusDot> with SingleTickerProvider
       );
       _opacity ??= pulse.drive(Tween(begin: 1.0, end: 0.35).chain(CurveTween(curve: AppMotion.std)));
       if (!pulse.isAnimating) pulse.repeat(reverse: true);
-    } else if (_pulse case final pulse?) {
-      pulse
-        ..stop()
-        ..value = 0;
+      _passive.setActive(tickersEnabled);
+    } else {
+      if (_pulse case final pulse?) {
+        pulse
+          ..stop()
+          ..value = 0;
+      }
+      _passive.setActive(false);
     }
   }
 
   @override
   void dispose() {
+    _passive.dispose();
     _pulse?.dispose();
     super.dispose();
   }

@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
+import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/intelligent_ui.dart';
 import '../../common/expand_reveal.dart';
@@ -871,7 +872,10 @@ class _ToolGroupState extends State<ToolGroup> {
     final failed = summary.failed;
     final stripImages = _expanded ? const <ToolImageRef>[] : collectToolImageRefs(tools);
 
-    void toggle() => setState(() => _expanded = !_expanded);
+    void toggle() {
+      Feel.tick();
+      setState(() => _expanded = !_expanded);
+    }
     final header = StreamRowFrame(
       onTap: toggle,
       child: Row(

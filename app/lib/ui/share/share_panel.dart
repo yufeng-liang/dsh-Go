@@ -838,7 +838,7 @@ class SharePanelModel extends ChangeNotifier {
         await out.save(ConversationOut.fileName(built.share.title, _format), content, _format);
       }
       _shared();
-      Feel.tap();
+      Feel.finished();
       _fileSaved = true;
       _doneTimer?.cancel();
       _doneTimer = Timer(const Duration(milliseconds: 2400), () {
